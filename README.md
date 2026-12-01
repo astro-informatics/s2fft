@@ -73,7 +73,7 @@ McEwen & Wiaux sampling theorem reduces the Nyquist rate on the sphere
 by a factor of two compared to the Driscoll & Healy approach, halving
 the number of spherical samples required.
 
-The popular [HEALPix](https://healpix.jpl.nasa.gov) sampling scheme
+The popular [HEALPix](https://healpix.sourceforge.io) sampling scheme
 ([Gorski et al. 2005](https://arxiv.org/abs/astro-ph/0409513)) is also
 supported. The HEALPix sampling does not exhibit a sampling theorem and
 so the corresponding harmonic transforms do not achieve machine
@@ -90,11 +90,11 @@ pixels of equal areas, which has many practical advantages.
 >
 > __If running on a CPU__, we provide (differentiable) JAX wrappers of the [`healpy`](https://healpy.readthedocs.io/en/latest/) transforms which can be used to sidestep the issue.
 > This implementation can be selected by passing a `method="jax_healpy"` keyword argument to the `s2fft.forward` or `s2fft.inverse` functions -
-> see example [notebook](https://astro-informatics.github.io/s2fft/tutorials/spherical_harmonic/JAX_HEALPix_backend.html).
+> see example [notebook](https://astro-informatics.github.io/s2fft/tutorials/JAX_HEALPix_frontend.html).
 >
 > __If running on a GPU__, a CUDA extension module is available which avoids the long compilation time.
 > This implementation can be selected by passing a `method="jax_cuda"` keyword argument to the `sfft.forward` and `s2fft.inverse` functions.
-> Currently we do not publish binary wheels with the CUDA extension support so you will need to [build the package from source](#cuda-extension-support) to use this functionality.
+> The CUDA extension is published as separate plugin packages, installed with `pip install "s2fft[cuda]"` - see [CUDA extension support](#cuda-extension-support).
 
 ## Installation 💻
 
@@ -118,23 +118,29 @@ pip install git+https://github.com/astro-informatics/s2fft
 
 ### CUDA extension support
 
-To install the package with support for the CUDA extension module giving reduced compile times for running HEALPix transforms on the GPU,
-you will need to build from source on a system with CUDA (tested with version 12.3) and CMake (versions 3.19+) installed.
+The CUDA extension module, giving reduced compile times for running HEALPix transforms on the GPU (`method="jax_cuda"`),
+is published as prebuilt Linux x86-64 and aarch64 wheels in two plugin packages, `s2fft-cuda12-plugin` (built with CUDA 12.8) and `s2fft-cuda13-plugin` (built with CUDA 13.0),
+following JAX's `jax-cuda12-plugin` and `jax-cuda13-plugin`.
+They are installed through extras of `s2fft`, which also install JAX with the matching CUDA support:
 
-To install the latest development version from source in verbose mode run
+| Command | Installs |
+|---|---|
+| `pip install "s2fft[cuda12]"` | `jax[cuda12]` and the CUDA 12 plugin, with cuFFT from NVIDIA's pip packages (only an NVIDIA driver is needed) |
+| `pip install "s2fft[cuda13]"` | `jax[cuda13]` and the CUDA 13 plugin, with cuFFT from NVIDIA's pip packages |
+| `pip install "s2fft[cuda12-local]"`, `pip install "s2fft[cuda13-local]"` | the same, using the CUDA installed on the system |
+| `pip install "s2fft[cuda]"` | the same as `s2fft[cuda12]` |
+
+The plugin version is pinned to the `s2fft` version.
+
+To build the plugins from source, on a system with a CUDA 12 or 13 toolkit and CMake (versions 3.19+), run from a clone of the repository
 
 ```bash
-pip install -v git+https://github.com/astro-informatics/s2fft
+pip install .
+pip install -v ./plugins/s2fft-cuda/cuda12   # or ./plugins/s2fft-cuda/cuda13, matching the CUDA toolkit
 ```
 
-or to install a specific release tag in verbose mode run
-
-```bash
-pip install -v git+https://github.com/astro-informatics/s2fft@TAG
-```
-
-where `TAG` is the relevant version tag.
-The output should indicate if the CUDA install on your system is successfully detected.
+The CUDA architectures can be chosen with `-C cmake.define.CMAKE_CUDA_ARCHITECTURES="80;90"` (default `75;80;86;89;90`).
+With [uv](https://docs.astral.sh/uv/), `uv sync --extra cuda12` (or `cuda13`) builds the plugin from the local sources.
 
 ## Tests 🚦
 
@@ -189,7 +195,8 @@ jupyter lab
 
 ## Usage 🚀
 
-To import and use `S2FFT` is as simple follows:
+To import and use `S2FFT` is as simple follows. The JAX transforms need 64-bit floats, so enable
+them with `jax.config.update("jax_enable_x64", True)` at the start of your program.
 
 For a signal on the sphere
 
@@ -220,14 +227,14 @@ flmn = s2fft.wigner.forward(f, L, N, method="jax")
 f = fft.wigner.inverse_jax(flmn, L, N, method="jax")
 ```
 
-For further details on usage see the [documentation](https://astro-informatics.github.io/s2fft/) and associated [notebooks](https://astro-informatics.github.io/s2fft/tutorials/spherical_harmonic/spherical_harmonic_transform.html).
+For further details on usage see the [documentation](https://astro-informatics.github.io/s2fft/) and associated [notebooks](https://astro-informatics.github.io/s2fft/tutorials/spherical_harmonic_transform.html).
 
-We also provide PyTorch support for our transforms, as demonstrated in the [_Torch frontend_ tutorial notebook](https://astro-informatics.github.io/s2fft/tutorials/torch_frontend/torch_frontend.html).
+We also provide PyTorch support for our transforms, as demonstrated in the [_Torch frontend_ tutorial notebook](https://astro-informatics.github.io/s2fft/tutorials/torch_frontend.html).
 This wraps the JAX implementations so JAX will need to be installed in addition to PyTorch.
 
 ## SSHT & HEALPix wrappers 💡
 
-`S2FFT` also provides JAX support for existing C/C++ packages, specifically [`HEALPix`](https://healpix.jpl.nasa.gov) and [`SSHT`](https://github.com/astro-informatics/ssht). This works
+`S2FFT` also provides JAX support for existing C/C++ packages, specifically [`HEALPix`](https://healpix.sourceforge.io) and [`SSHT`](https://github.com/astro-informatics/ssht). This works
 by wrapping Python bindings with custom JAX frontends. Note that this C/C++ to JAX interoperability is currently limited to CPU.
 
 For example, one may call these alternate backends for the spherical harmonic transform by:
@@ -245,7 +252,7 @@ and under the hood is simply linking to the C/C++ packages you are familiar with
 way `S2fft` enhances existing packages with gradient functionality for modern scientific computing or machine learning
 applications!
 
-For further details on usage see the associated [notebooks](https://astro-informatics.github.io/s2fft/tutorials/spherical_harmonic/JAX_SSHT_backend.html).
+For further details on usage see the associated [notebooks](https://astro-informatics.github.io/s2fft/tutorials/JAX_SSHT_frontend.html).
 
 ## Benchmarks ⏱️
 
@@ -254,35 +261,36 @@ A suite of benchmark functions for both the on-the-fly and precompute versions o
 ## Contributors ✨
 
 Thanks goes to these wonderful people ([emoji
-key](https://allcontributors.org/docs/en/emoji-key)):
+key](https://allcontributors.org/en/reference/emoji-key/)):
 <!-- ALL-CONTRIBUTORS-LIST:START - Do not remove or modify this section -->
 <!-- prettier-ignore-start -->
 <!-- markdownlint-disable -->
 <table>
   <tbody>
     <tr>
-      <td align="center" valign="top" width="14.28%"><a href="https://cosmomatt.github.io"><img src="https://avatars.githubusercontent.com/u/32554533?v=4?s=100" width="100px;" alt="Matt Price"/><br /><sub><b>Matt Price</b></sub></a><br /><a href="https://github.com/astro-informatics/s2fft/commits?author=CosmoMatt" title="Code">💻</a> <a href="https://github.com/astro-informatics/s2fft/pulls?q=is%3Apr+reviewed-by%3ACosmoMatt" title="Reviewed Pull Requests">👀</a> <a href="#ideas-CosmoMatt" title="Ideas, Planning, & Feedback">🤔</a></td>
-      <td align="center" valign="top" width="14.28%"><a href="http://www.jasonmcewen.org"><img src="https://avatars.githubusercontent.com/u/3181701?v=4?s=100" width="100px;" alt="Jason McEwen "/><br /><sub><b>Jason McEwen </b></sub></a><br /><a href="https://github.com/astro-informatics/s2fft/commits?author=jasonmcewen" title="Code">💻</a> <a href="https://github.com/astro-informatics/s2fft/pulls?q=is%3Apr+reviewed-by%3Ajasonmcewen" title="Reviewed Pull Requests">👀</a> <a href="#ideas-jasonmcewen" title="Ideas, Planning, & Feedback">🤔</a></td>
-      <td align="center" valign="top" width="14.28%"><a href="http://matt-graham.github.io"><img src="https://avatars.githubusercontent.com/u/6746980?v=4?s=100" width="100px;" alt="Matt Graham"/><br /><sub><b>Matt Graham</b></sub></a><br /><a href="https://github.com/astro-informatics/s2fft/commits?author=matt-graham" title="Code">💻</a> <a href="https://github.com/astro-informatics/s2fft/pulls?q=is%3Apr+reviewed-by%3Amatt-graham" title="Reviewed Pull Requests">👀</a></td>
-      <td align="center" valign="top" width="14.28%"><a href="https://sfmig.github.io/"><img src="https://avatars.githubusercontent.com/u/33267254?v=4?s=100" width="100px;" alt="sfmig"/><br /><sub><b>sfmig</b></sub></a><br /><a href="https://github.com/astro-informatics/s2fft/commits?author=sfmig" title="Code">💻</a> <a href="https://github.com/astro-informatics/s2fft/pulls?q=is%3Apr+reviewed-by%3Asfmig" title="Reviewed Pull Requests">👀</a></td>
-      <td align="center" valign="top" width="14.28%"><a href="https://github.com/Devaraj-G"><img src="https://avatars.githubusercontent.com/u/36169767?v=4?s=100" width="100px;" alt="Devaraj Gopinathan"/><br /><sub><b>Devaraj Gopinathan</b></sub></a><br /><a href="https://github.com/astro-informatics/s2fft/commits?author=Devaraj-G" title="Code">💻</a></td>
-      <td align="center" valign="top" width="14.28%"><a href="http://flanusse.net"><img src="https://avatars.githubusercontent.com/u/861591?v=4?s=100" width="100px;" alt="Francois Lanusse"/><br /><sub><b>Francois Lanusse</b></sub></a><br /><a href="https://github.com/astro-informatics/s2fft/commits?author=EiffL" title="Code">💻</a> <a href="https://github.com/astro-informatics/s2fft/issues?q=author%3AEiffL" title="Bug reports">🐛</a></td>
-      <td align="center" valign="top" width="14.28%"><a href="https://github.com/eltociear"><img src="https://avatars.githubusercontent.com/u/22633385?v=4?s=100" width="100px;" alt="Ikko Eltociear Ashimine"/><br /><sub><b>Ikko Eltociear Ashimine</b></sub></a><br /><a href="https://github.com/astro-informatics/s2fft/commits?author=eltociear" title="Documentation">📖</a></td>
+      <td align="center" valign="top" width="14.28%"><a href="https://cosmomatt.github.io"><img src="https://avatars.githubusercontent.com/u/32554533?v=4&size=100" width="100px" height="100px" alt="Matt Price"/><br /><sub><b>Matt Price</b></sub></a><br /><a href="https://github.com/astro-informatics/s2fft/commits?author=CosmoMatt" title="Code">💻</a> <a href="https://github.com/astro-informatics/s2fft/pulls?q=is%3Apr+reviewed-by%3ACosmoMatt" title="Reviewed Pull Requests">👀</a> <a href="#ideas-CosmoMatt" title="Ideas, Planning, & Feedback">🤔</a></td>
+      <td align="center" valign="top" width="14.28%"><a href="http://www.jasonmcewen.org"><img src="https://avatars.githubusercontent.com/u/3181701?v=4&size=100" width="100px" height="100px" alt="Jason McEwen "/><br /><sub><b>Jason McEwen </b></sub></a><br /><a href="https://github.com/astro-informatics/s2fft/commits?author=jasonmcewen" title="Code">💻</a> <a href="https://github.com/astro-informatics/s2fft/pulls?q=is%3Apr+reviewed-by%3Ajasonmcewen" title="Reviewed Pull Requests">👀</a> <a href="#ideas-jasonmcewen" title="Ideas, Planning, & Feedback">🤔</a></td>
+      <td align="center" valign="top" width="14.28%"><a href="http://matt-graham.github.io"><img src="https://avatars.githubusercontent.com/u/6746980?v=4&size=100" width="100px" height="100px" alt="Matt Graham"/><br /><sub><b>Matt Graham</b></sub></a><br /><a href="https://github.com/astro-informatics/s2fft/commits?author=matt-graham" title="Code">💻</a> <a href="https://github.com/astro-informatics/s2fft/pulls?q=is%3Apr+reviewed-by%3Amatt-graham" title="Reviewed Pull Requests">👀</a></td>
+      <td align="center" valign="top" width="14.28%"><a href="https://sfmig.github.io/"><img src="https://avatars.githubusercontent.com/u/33267254?v=4&size=100" width="100px" height="100px" alt="sfmig"/><br /><sub><b>sfmig</b></sub></a><br /><a href="https://github.com/astro-informatics/s2fft/commits?author=sfmig" title="Code">💻</a> <a href="https://github.com/astro-informatics/s2fft/pulls?q=is%3Apr+reviewed-by%3Asfmig" title="Reviewed Pull Requests">👀</a></td>
+      <td align="center" valign="top" width="14.28%"><a href="https://github.com/Devaraj-G"><img src="https://avatars.githubusercontent.com/u/36169767?v=4&size=100" width="100px" height="100px" alt="Devaraj Gopinathan"/><br /><sub><b>Devaraj Gopinathan</b></sub></a><br /><a href="https://github.com/astro-informatics/s2fft/commits?author=Devaraj-G" title="Code">💻</a></td>
+      <td align="center" valign="top" width="14.28%"><a href="http://flanusse.net"><img src="https://avatars.githubusercontent.com/u/861591?v=4&size=100" width="100px" height="100px" alt="Francois Lanusse"/><br /><sub><b>Francois Lanusse</b></sub></a><br /><a href="https://github.com/astro-informatics/s2fft/commits?author=EiffL" title="Code">💻</a> <a href="https://github.com/astro-informatics/s2fft/issues?q=author%3AEiffL" title="Bug reports">🐛</a></td>
+      <td align="center" valign="top" width="14.28%"><a href="https://github.com/eltociear"><img src="https://avatars.githubusercontent.com/u/22633385?v=4&size=100" width="100px" height="100px" alt="Ikko Eltociear Ashimine"/><br /><sub><b>Ikko Eltociear Ashimine</b></sub></a><br /><a href="https://github.com/astro-informatics/s2fft/commits?author=eltociear" title="Documentation">📖</a></td>
     </tr>
     <tr>
-      <td align="center" valign="top" width="14.28%"><a href="https://github.com/kmulderdas"><img src="https://avatars.githubusercontent.com/u/33317219?v=4?s=100" width="100px;" alt="Kevin Mulder"/><br /><sub><b>Kevin Mulder</b></sub></a><br /><a href="https://github.com/astro-informatics/s2fft/issues?q=author%3Akmulderdas" title="Bug reports">🐛</a></td>
-      <td align="center" valign="top" width="14.28%"><a href="https://github.com/PhilippMisofCH"><img src="https://avatars.githubusercontent.com/u/142883157?v=4?s=100" width="100px;" alt="Philipp Misof"/><br /><sub><b>Philipp Misof</b></sub></a><br /><a href="https://github.com/astro-informatics/s2fft/issues?q=author%3APhilippMisofCH" title="Bug reports">🐛</a> <a href="https://github.com/astro-informatics/s2fft/commits?author=PhilippMisofCH" title="Documentation">📖</a></td>
-      <td align="center" valign="top" width="14.28%"><a href="https://github.com/ElisR"><img src="https://avatars.githubusercontent.com/u/19764906?v=4?s=100" width="100px;" alt="Elis Roberts"/><br /><sub><b>Elis Roberts</b></sub></a><br /><a href="https://github.com/astro-informatics/s2fft/issues?q=author%3AElisR" title="Bug reports">🐛</a> <a href="https://github.com/astro-informatics/s2fft/commits?author=ElisR" title="Documentation">📖</a></td>
-      <td align="center" valign="top" width="14.28%"><a href="https://github.com/ASKabalan"><img src="https://avatars.githubusercontent.com/u/83787080?v=4?s=100" width="100px;" alt="Wassim KABALAN"/><br /><sub><b>Wassim KABALAN</b></sub></a><br /><a href="https://github.com/astro-informatics/s2fft/commits?author=ASKabalan" title="Code">💻</a> <a href="https://github.com/astro-informatics/s2fft/pulls?q=is%3Apr+reviewed-by%3AASKabalan" title="Reviewed Pull Requests">👀</a> <a href="https://github.com/astro-informatics/s2fft/commits?author=ASKabalan" title="Tests">⚠️</a></td>
-      <td align="center" valign="top" width="14.28%"><a href="https://github.com/mdavezac"><img src="https://avatars.githubusercontent.com/u/2745737?v=4?s=100" width="100px;" alt="Mayeul d'Avezac"/><br /><sub><b>Mayeul d'Avezac</b></sub></a><br /><a href="#infra-mdavezac" title="Infrastructure (Hosting, Build-Tools, etc)">🚇</a></td>
-      <td align="center" valign="top" width="14.28%"><a href="https://willgraham01.github.io/"><img src="https://avatars.githubusercontent.com/u/32364977?v=4?s=100" width="100px;" alt="Will Graham"/><br /><sub><b>Will Graham</b></sub></a><br /><a href="https://github.com/astro-informatics/s2fft/pulls?q=is%3Apr+reviewed-by%3AwillGraham01" title="Reviewed Pull Requests">👀</a> <a href="https://github.com/astro-informatics/s2fft/commits?author=willGraham01" title="Code">💻</a> <a href="https://github.com/astro-informatics/s2fft/commits?author=willGraham01" title="Documentation">📖</a></td>
-      <td align="center" valign="top" width="14.28%"><a href="https://github.com/ArtemBasyrov"><img src="https://avatars.githubusercontent.com/u/78595114?v=4?s=100" width="100px;" alt="Artem Basyrov"/><br /><sub><b>Artem Basyrov</b></sub></a><br /><a href="https://github.com/astro-informatics/s2fft/commits?author=ArtemBasyrov" title="Code">💻</a> <a href="https://github.com/astro-informatics/s2fft/commits?author=ArtemBasyrov" title="Tests">⚠️</a></td>
+      <td align="center" valign="top" width="14.28%"><a href="https://github.com/kmulderdas"><img src="https://avatars.githubusercontent.com/u/33317219?v=4&size=100" width="100px" height="100px" alt="Kevin Mulder"/><br /><sub><b>Kevin Mulder</b></sub></a><br /><a href="https://github.com/astro-informatics/s2fft/issues?q=author%3Akmulderdas" title="Bug reports">🐛</a></td>
+      <td align="center" valign="top" width="14.28%"><a href="https://github.com/PhilippMisofCH"><img src="https://avatars.githubusercontent.com/u/142883157?v=4&size=100" width="100px" height="100px" alt="Philipp Misof"/><br /><sub><b>Philipp Misof</b></sub></a><br /><a href="https://github.com/astro-informatics/s2fft/issues?q=author%3APhilippMisofCH" title="Bug reports">🐛</a> <a href="https://github.com/astro-informatics/s2fft/commits?author=PhilippMisofCH" title="Documentation">📖</a></td>
+      <td align="center" valign="top" width="14.28%"><a href="https://github.com/ElisR"><img src="https://avatars.githubusercontent.com/u/19764906?v=4&size=100" width="100px" height="100px" alt="Elis Roberts"/><br /><sub><b>Elis Roberts</b></sub></a><br /><a href="https://github.com/astro-informatics/s2fft/issues?q=author%3AElisR" title="Bug reports">🐛</a> <a href="https://github.com/astro-informatics/s2fft/commits?author=ElisR" title="Documentation">📖</a></td>
+      <td align="center" valign="top" width="14.28%"><a href="https://github.com/ASKabalan"><img src="https://avatars.githubusercontent.com/u/83787080?v=4&size=100" width="100px" height="100px" alt="Wassim KABALAN"/><br /><sub><b>Wassim KABALAN</b></sub></a><br /><a href="https://github.com/astro-informatics/s2fft/commits?author=ASKabalan" title="Code">💻</a> <a href="https://github.com/astro-informatics/s2fft/pulls?q=is%3Apr+reviewed-by%3AASKabalan" title="Reviewed Pull Requests">👀</a> <a href="https://github.com/astro-informatics/s2fft/commits?author=ASKabalan" title="Tests">⚠️</a></td>
+      <td align="center" valign="top" width="14.28%"><a href="https://github.com/mdavezac"><img src="https://avatars.githubusercontent.com/u/2745737?v=4&size=100" width="100px" height="100px" alt="Mayeul d'Avezac"/><br /><sub><b>Mayeul d'Avezac</b></sub></a><br /><a href="#infra-mdavezac" title="Infrastructure (Hosting, Build-Tools, etc)">🚇</a></td>
+      <td align="center" valign="top" width="14.28%"><a href="https://willgraham01.github.io/"><img src="https://avatars.githubusercontent.com/u/32364977?v=4&size=100" width="100px" height="100px" alt="Will Graham"/><br /><sub><b>Will Graham</b></sub></a><br /><a href="https://github.com/astro-informatics/s2fft/pulls?q=is%3Apr+reviewed-by%3AwillGraham01" title="Reviewed Pull Requests">👀</a> <a href="https://github.com/astro-informatics/s2fft/commits?author=willGraham01" title="Code">💻</a> <a href="https://github.com/astro-informatics/s2fft/commits?author=willGraham01" title="Documentation">📖</a></td>
+      <td align="center" valign="top" width="14.28%"><a href="https://github.com/ArtemBasyrov"><img src="https://avatars.githubusercontent.com/u/78595114?v=4&size=100" width="100px" height="100px" alt="Artem Basyrov"/><br /><sub><b>Artem Basyrov</b></sub></a><br /><a href="https://github.com/astro-informatics/s2fft/commits?author=ArtemBasyrov" title="Code">💻</a> <a href="https://github.com/astro-informatics/s2fft/commits?author=ArtemBasyrov" title="Tests">⚠️</a></td>
     </tr>
     <tr>
-      <td align="center" valign="top" width="14.28%"><a href="https://github.com/i-tanvir"><img src="https://avatars.githubusercontent.com/u/25553076?v=4?s=100" width="100px;" alt="Tanvir"/><br /><sub><b>Tanvir</b></sub></a><br /><a href="#tutorial-i-tanvir" title="Tutorials">✅</a></td>
-      <td align="center" valign="top" width="14.28%"><a href="https://mscroggs.co.uk"><img src="https://avatars.githubusercontent.com/u/9850599?v=4?s=100" width="100px;" alt="Matthew Scroggs"/><br /><sub><b>Matthew Scroggs</b></sub></a><br /><a href="https://github.com/astro-informatics/s2fft/pulls?q=is%3Apr+reviewed-by%3Amscroggs" title="Reviewed Pull Requests">👀</a></td>
-      <td align="center" valign="top" width="14.28%"><a href="http://www.slosar.com/aslosar"><img src="https://avatars.githubusercontent.com/u/1197186?v=4?s=100" width="100px;" alt="Anže Slosar"/><br /><sub><b>Anže Slosar</b></sub></a><br /><a href="https://github.com/astro-informatics/s2fft/issues?q=author%3Aslosar" title="Bug reports">🐛</a> <a href="https://github.com/astro-informatics/s2fft/commits?author=slosar" title="Code">💻</a> <a href="https://github.com/astro-informatics/s2fft/commits?author=slosar" title="Tests">⚠️</a></td>
-      <td align="center" valign="top" width="14.28%"><a href="https://paddyroddy.github.io"><img src="https://avatars.githubusercontent.com/u/15052188?v=4?s=100" width="100px;" alt="Patrick Roddy"/><br /><sub><b>Patrick Roddy</b></sub></a><br /><a href="https://github.com/astro-informatics/s2fft/issues?q=author%3Apaddyroddy" title="Bug reports">🐛</a></td>
+      <td align="center" valign="top" width="14.28%"><a href="https://github.com/i-tanvir"><img src="https://avatars.githubusercontent.com/u/25553076?v=4&size=100" width="100px" height="100px" alt="Tanvir"/><br /><sub><b>Tanvir</b></sub></a><br /><a href="#tutorial-i-tanvir" title="Tutorials">✅</a></td>
+      <td align="center" valign="top" width="14.28%"><a href="https://mscroggs.co.uk"><img src="https://avatars.githubusercontent.com/u/9850599?v=4&size=100" width="100px" height="100px" alt="Matthew Scroggs"/><br /><sub><b>Matthew Scroggs</b></sub></a><br /><a href="https://github.com/astro-informatics/s2fft/pulls?q=is%3Apr+reviewed-by%3Amscroggs" title="Reviewed Pull Requests">👀</a></td>
+      <td align="center" valign="top" width="14.28%"><a href="http://www.slosar.com/aslosar"><img src="https://avatars.githubusercontent.com/u/1197186?v=4&size=100" width="100px" height="100px" alt="Anže Slosar"/><br /><sub><b>Anže Slosar</b></sub></a><br /><a href="https://github.com/astro-informatics/s2fft/issues?q=author%3Aslosar" title="Bug reports">🐛</a> <a href="https://github.com/astro-informatics/s2fft/commits?author=slosar" title="Code">💻</a> <a href="https://github.com/astro-informatics/s2fft/commits?author=slosar" title="Tests">⚠️</a></td>
+      <td align="center" valign="top" width="14.28%"><a href="https://paddyroddy.github.io"><img src="https://avatars.githubusercontent.com/u/15052188?v=4&size=100" width="100px" height="100px" alt="Patrick Roddy"/><br /><sub><b>Patrick Roddy</b></sub></a><br /><a href="https://github.com/astro-informatics/s2fft/issues?q=author%3Apaddyroddy" title="Bug reports">🐛</a></td>
+      <td align="center" valign="top" width="14.28%"><a href="https://www.markstudios.com"><img src="https://avatars.githubusercontent.com/u/24554186?v=4&size=100" width="100px" height="100px" alt="Mark Santos"/><br /><sub><b>Mark Santos</b></sub></a><br /><a href="https://github.com/astro-informatics/s2fft/commits?author=markksantos" title="Documentation">📖</a></td>
     </tr>
   </tbody>
 </table>
