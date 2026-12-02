@@ -1,8 +1,8 @@
 # Node layouts of the samplings discussed in the design doc, drawn on an orthographic globe.
 # Run: uv run --with numpy --with matplotlib python samplings.py
 # Writes one PNG per sampling family next to this script.
-import numpy as np
 import matplotlib
+import numpy as np
 
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
@@ -20,14 +20,16 @@ def ortho(theta, phi, lat0=VIEW_LAT, lon0=VIEW_LON):
     lat = np.pi / 2 - theta
     x = np.cos(lat) * np.sin(phi - lon0)
     y = np.cos(lat0) * np.sin(lat) - np.sin(lat0) * np.cos(lat) * np.cos(phi - lon0)
-    front = np.sin(lat0) * np.sin(lat) + np.cos(lat0) * np.cos(lat) * np.cos(phi - lon0) > 0
+    front = (
+        np.sin(lat0) * np.sin(lat) + np.cos(lat0) * np.cos(lat) * np.cos(phi - lon0) > 0
+    )
     return x, y, front
 
 
 def rings(thetas, nphis, offsets=None):
     """Flatten ring grids: thetas[t] with nphis[t] equally spaced longitudes."""
     th, ph = [], []
-    for t, (theta, n) in enumerate(zip(thetas, nphis)):
+    for t, (theta, n) in enumerate(zip(thetas, nphis, strict=False)):
         off = 0.0 if offsets is None else offsets[t]
         th.append(np.full(n, theta))
         ph.append(2 * np.pi * (np.arange(n) + off) / n)
@@ -63,7 +65,9 @@ def schmidt(theta, phi, c, lat0, lon0):
     """Schmidt stretch towards (lat0, lon0): tan(theta_E/2) = tan(theta_c/2)/c, then rotate pole to target."""
     th = 2 * np.arctan(np.tan(theta / 2) / c)
     v = np.stack([np.sin(th) * np.cos(phi), np.sin(th) * np.sin(phi), np.cos(th)])
-    t = np.array([np.cos(lat0) * np.cos(lon0), np.cos(lat0) * np.sin(lon0), np.sin(lat0)])
+    t = np.array(
+        [np.cos(lat0) * np.cos(lon0), np.cos(lat0) * np.sin(lon0), np.sin(lat0)]
+    )
     e = np.cross([0.0, 0.0, 1.0], t)
     e /= np.linalg.norm(e)
     n = np.cross(t, e)
@@ -86,10 +90,13 @@ def draw(ax, theta, phi, color, title, size=4):
 def save(panels, name):
     """Write {name}.png (panels side by side, for DESIGN.md) and {name}_v.png (stacked, for the slides)."""
     n = len(panels)
-    for suffix, shape, size in (("", (1, n), (3.2 * n, 3.4)), ("_v", (n, 1), (3.4, 3.6 * n))):
+    for suffix, shape, size in (
+        ("", (1, n), (3.2 * n, 3.4)),
+        ("_v", (n, 1), (3.4, 3.6 * n)),
+    ):
         fig, axes = plt.subplots(*shape, figsize=size)
         axes = np.atleast_1d(axes)
-        for ax, (theta, phi, color, title) in zip(axes, panels):
+        for ax, (theta, phi, color, title) in zip(axes, panels, strict=False):
             draw(ax, theta, phi, color, title)
         fig.tight_layout()
         fig.savefig(f"{name}{suffix}.png", dpi=200, transparent=True)
@@ -114,7 +121,10 @@ on = rings(gauss_thetas(2 * N), o_n + o_n[::-1])
 th_n = gauss_thetas(2 * N)
 nn = rings(th_n, [max(8, int(np.ceil(4 * N * np.sin(t) / 4)) * 4) for t in th_n])
 save([(*gl, KW, "GL (2L-1)"), (*fn, KW, "Regular F$_N$ (4N)")], "gaussian_regular")
-save([(*on, KW, "Octahedral O$_N$"), (*nn, KW, "Reduced N$_N$ (illustrative)")], "gaussian_reduced")
+save(
+    [(*on, KW, "Octahedral O$_N$"), (*nn, KW, "Reduced N$_N$ (illustrative)")],
+    "gaussian_reduced",
+)
 
 # HEALPix.
 hp = rings(*healpix(8))

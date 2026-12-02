@@ -1,7 +1,7 @@
 # Ring weights against colatitude for GL, DH, CC and HEALPix, from quadrature_weights.npz.
 # Run: uv run --no-project --with numpy --with matplotlib python quadrature_plot.py
-import numpy as np
 import matplotlib
+import numpy as np
 
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
