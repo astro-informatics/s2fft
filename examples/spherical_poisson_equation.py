@@ -13,7 +13,7 @@ numerical solution with a known exact solution.
 .. image:: https://colab.research.google.com/assets/colab-badge.svg
     :align: center
     :alt: Open in Google Colab
-    :target: https://colab.research.google.com/github/astro-informatics/s2fft/tree/gh-pages/_colab_notebooks/spherical_poisson_equation.ipynb
+    :target: https://colab.research.google.com/github/astro-informatics/s2fft/blob/gh-pages/_colab_notebooks/spherical_poisson_equation.ipynb
 
 If you are working on this notebook in Google Colab, you will need to have Google Colab install
 ``cartopy`` and ``s2fft``. You can do this by adding a cell to the top of the notebook with the

@@ -64,6 +64,41 @@ jobs:
         path: docs/_build/html
         retention-days: 30
 
+    - name: Upload Colab notebooks as artifact
+      uses: actions/upload-artifact@v7
+      with:
+        name: colab-notebooks
+        path: docs/_build/html/_colab_notebooks/*.ipynb
+
+  # Colab opens notebooks only from a GitHub repository, not from the deployed site, so the
+  # generated notebooks are committed to _colab_notebooks/ on the gh-pages branch, which the
+  # Open in Colab badges in the tutorials link to.
+  push-colab-notebooks:
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    needs: build
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    steps:
+    - name: Checkout gh-pages branch
+      uses: actions/checkout@v7.0.1
+      with:
+        ref: gh-pages
+
+    - name: Download Colab notebooks artifact
+      uses: actions/download-artifact@v8
+      with:
+        name: colab-notebooks
+        path: _colab_notebooks
+
+    - name: Commit and push Colab notebooks
+      run: |
+        git config user.name "github-actions[bot]"
+        git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+        git add _colab_notebooks
+        git diff --cached --quiet || git commit -m "Update Colab notebooks from ${GITHUB_SHA}"
+        git push origin gh-pages
+
   deploy:
     environment:
       name: github-pages

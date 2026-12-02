@@ -7,7 +7,7 @@ This tutorial demonstrates how to use ``S2FFT`` to rotate a signal on the sphere
 .. image:: https://colab.research.google.com/assets/colab-badge.svg
     :align: center
     :alt: Open in Google Colab
-    :target: https://colab.research.google.com/github/astro-informatics/s2fft/tree/gh-pages/_colab_notebooks/spherical_rotation.ipynb
+    :target: https://colab.research.google.com/github/astro-informatics/s2fft/blob/gh-pages/_colab_notebooks/spherical_rotation.ipynb
 
 If you are working on this notebook in Google Colab, you will need to have Google Colab install ``s2fft``.
 You can do this by adding a cell to the top of the notebook with the following content:
