@@ -53,7 +53,7 @@ def inverse_latitudinal_step(
         reality: Whether the signal on the sphere is real. If so,
             conjugate symmetry is exploited to reduce computational costs.
         precomps: Deprecated and ignored, and passing it warns: the recursion
-            evaluates its starting values and coefficients on the fly, at a 
+            evaluates its starting values and coefficients on the fly, at a
             cost of :math:`\mathcal{O}(n_{\theta} L)`. It will be removed in a
             future release.
         L_lower: Harmonic lower-bound. Transform will only be computed
@@ -125,8 +125,8 @@ def inverse_latitudinal_step_jax(
             {"mw", "mwss", "dh", "gl", "healpix", "cc", "f2"}.
         reality: Whether the signal on the sphere is real. If so,
             conjugate symmetry is exploited to reduce computational costs.
-        precomps: Deprecated and ignored, and passing it warns: the recursion 
-            evaluates its starting values and coefficients on the fly, at a 
+        precomps: Deprecated and ignored, and passing it warns: the recursion
+            evaluates its starting values and coefficients on the fly, at a
             cost of :math:`\mathcal{O}(n_{\theta} L)`. It will be removed in
             a future release.
         spmd: Deprecated and ignored, and passing True warns: the transform
@@ -258,8 +258,8 @@ def forward_latitudinal_step(
             {"mw", "mwss", "dh", "gl", "healpix", "cc", "f2"}.
         reality: Whether the signal on the sphere is real. If so,
             conjugate symmetry is exploited to reduce computational costs.
-        precomps: Deprecated and ignored, and passing it warns: the recursion 
-            evaluates its starting values and coefficients on the fly, at a 
+        precomps: Deprecated and ignored, and passing it warns: the recursion
+            evaluates its starting values and coefficients on the fly, at a
             cost of :math:`\mathcal{O}(n_{\theta} L)`. It will be removed in
             a future release.
         L_lower: Harmonic lower-bound. Transform will only be computed
@@ -334,10 +334,10 @@ def forward_latitudinal_step_jax(
             conjugate symmetry is exploited to reduce computational costs.
             False.
         precomps: Deprecated and ignored, and passing it warns: the recursion
-            evaluates its starting values and coefficients on the fly, at a 
+            evaluates its starting values and coefficients on the fly, at a
             cost of :math:`\mathcal{O}(n_{\theta} L)`. It will be removed in
             a future release.
-        spmd: Deprecated and ignored, and passing True warns: the transform 
+        spmd: Deprecated and ignored, and passing True warns: the transform
             runs on one device. It will be removed in a future release.
         L_lower: Harmonic lower-bound. Transform will only be computed
             for :math:`\texttt{L_lower} \leq \ell < \texttt{L}`.

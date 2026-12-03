@@ -448,8 +448,8 @@ def compute_all_slices(
         beta: Array of polar angles in radians.
         L: Harmonic band-limit.
         spin: Harmonic spin.
-        precomps: Deprecated and ignored, and passing it warns: the recursion evaluates 
-            its starting values and coefficients on the fly, at a cost of 
+        precomps: Deprecated and ignored, and passing it warns: the recursion evaluates
+            its starting values and coefficients on the fly, at a cost of
             :math:`\mathcal{O}(n_{\theta} L)`. It will be removed in a future release.
 
     Returns:
@@ -522,7 +522,7 @@ def compute_all_slices_jax(
         beta: Array of polar angles in radians.
         L: Harmonic band-limit.
         spin: Harmonic spin.
-        precomps: Deprecated and ignored, and passing it warns: the recursion evaluates 
+        precomps: Deprecated and ignored, and passing it warns: the recursion evaluates
             its starting values and coefficients on the fly, at a cost of
             :math:`\mathcal{O}(n_{\theta} L)`. It will be removed in a future release.
 

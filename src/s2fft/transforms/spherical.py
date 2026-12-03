@@ -55,7 +55,7 @@ def inverse(
             evaluate their starting values and coefficients on the fly, so
             arrays passed here have no effect, and gradients with respect to
             them are zero. It will be removed in a future release.
-        spmd: Deprecated and ignored, and passing True warns: the transform 
+        spmd: Deprecated and ignored, and passing True warns: the transform
            runs on one device. It will be removed in a future release.
         L_lower: Harmonic lower-bound. Transform will only be computed
             for :math:`\texttt{L_lower} \leq \ell < \texttt{L}`.
@@ -221,9 +221,9 @@ def inverse_jax(
             {"mw", "mwss", "dh", "gl", "healpix", "cc", "f2"}.
         reality: Whether the signal on the sphere is real. If so,
             conjugate symmetry is exploited to reduce computational costs.
-        precomps: Deprecated and ignored, and passing it warns: the 
-            recursions evaluate their starting values and coefficients 
-            on the fly, so arrays passed here have no effect, and 
+        precomps: Deprecated and ignored, and passing it warns: the
+            recursions evaluate their starting values and coefficients
+            on the fly, so arrays passed here have no effect, and
             gradients with respect to them are  zero. It will be removed
             in a future release.
         spmd: Deprecated and ignored, and passing True warns: the transform
@@ -342,7 +342,7 @@ def forward(
             jax_ssht", "jax_healpy"}.
         reality: Whether the signal on the sphere is real. If so,
             conjugate symmetry is exploited to reduce computational costs.
-        precomps: Deprecated and ignored, and passing it warns: the recursions 
+        precomps: Deprecated and ignored, and passing it warns: the recursions
             evaluate their starting values and coefficients on the fly, so arrays
             passed here have no effect, and gradients with respect to them are
             zero. It will be removed in a future release.
@@ -570,7 +570,7 @@ def forward_jax(
             evaluate their starting values and coefficients on the fly, so
             arrays passed here have no effect, and gradients with respect to
             them are zero. It will be removed in a future release.
-        spmd: Deprecated and ignored, and passing True warns: the transform 
+        spmd: Deprecated and ignored, and passing True warns: the transform
             runs on one device. It will be removed in a future release.
         L_lower: Harmonic lower-bound. Transform will only be computed
             for :math:`\texttt{L_lower} \leq \ell < \texttt{L}`.
