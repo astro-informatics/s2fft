@@ -132,14 +132,8 @@ class Alm:
         return replace(self, array=self.array + other.array)
 
     def __mul__(self, x) -> "Alm":
-        r"""
-        Product with a scalar, or with a :math:`b_\ell` of shape ``(L,)`` applied to
-        the rows of the ``"2d"`` layout (the result is in that layout).
-        """
-        if jnp.ndim(x) == 0:
-            return replace(self, array=self.array * x)
-        alm_2d = self.to_2d()
-        return replace(alm_2d, array=alm_2d.array * x[:, None])
+        """Product of the array with ``x``, with NumPy broadcasting, in the same layout."""
+        return replace(self, array=self.array * x)
 
     def rotate(self, alpha: float, beta: float, gamma: float) -> "Alm":
         r"""

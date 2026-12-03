@@ -271,7 +271,7 @@ def test_alm_arithmetic(flm_generator, L):
 
     np.testing.assert_array_equal((a * 2.5).array, flm_a * 2.5)
     b_ell = np.arange(1, L + 1, dtype=np.float64)
-    np.testing.assert_array_equal((a * b_ell).array, flm_a * b_ell[:, None])
+    np.testing.assert_array_equal((a * b_ell[:, None]).array, flm_a * b_ell[:, None])
 
 
 @pytest.mark.parametrize("L", L_to_test)
