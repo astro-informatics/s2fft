@@ -143,6 +143,17 @@ def test_precompute_matches_old_api(flm_generator, L, spin, sampling, reality):
     np.testing.assert_array_equal(s.forward_precompute(f_old).array, flm_old)
 
 
+@pytest.mark.parametrize("sampling", sampling_to_test)
+@pytest.mark.filterwarnings("ignore::RuntimeWarning")
+def test_forward_cl_matches_old_api(flm_generator, sampling):
+    s, nside = build_sampling(sampling, 6, 0, False)
+    flm = flm_generator(L=s.L)
+    f = s2fft.inverse(flm, s.L, 0, nside, sampling, method="jax")
+    flm_old = np.asarray(s2fft.forward(f, s.L, 0, nside, sampling, method="jax"))
+    cl_old = np.sum(np.abs(flm_old) ** 2, axis=1) / (2 * np.arange(s.L) + 1)
+    np.testing.assert_allclose(s.forward_cl(f), cl_old, rtol=1e-12)
+
+
 @pytest.mark.parametrize("L", L_to_test)
 @pytest.mark.parametrize("sampling", sampling_to_test)
 def test_fields(L, sampling):
@@ -299,3 +310,25 @@ def test_alm_rotate(flm_generator, L):
 def test_reduced_grids_not_implemented(cls):
     with pytest.raises(NotImplementedError):
         cls(L=8, N=4)
+
+    # Construction raises, so the methods are reached on an instance made without
+    # __init__.
+    s = object.__new__(cls)
+    with pytest.raises(NotImplementedError):
+        _ = s.sampling
+    with pytest.raises(NotImplementedError):
+        _ = s.shape
+    with pytest.raises(NotImplementedError):
+        s.forward_sht(None)
+    with pytest.raises(NotImplementedError):
+        s.inverse_sht(None)
+    with pytest.raises(NotImplementedError):
+        s.forward_cl(None)
+    with pytest.raises(NotImplementedError):
+        s.forward_wigner(None, 2)
+    with pytest.raises(NotImplementedError):
+        s.inverse_wigner(None, 2)
+    with pytest.raises(NotImplementedError):
+        s.forward_precompute(None)
+    with pytest.raises(NotImplementedError):
+        s.inverse_precompute(None)
