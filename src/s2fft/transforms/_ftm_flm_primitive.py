@@ -301,7 +301,8 @@ def flm_to_ftm(
         *_tuplify_precomps(precomps),
         L=L,
         nside=nside,
-        sampling=sampling,
+        # A reduced Gaussian grid takes the GL latitudinal step at its own rings
+        sampling="gl" if samples.is_reduced_gaussian(sampling) else sampling,
         reality=reality,
         spmd=spmd,
         L_lower=L_lower,
@@ -335,7 +336,8 @@ def ftm_to_flm(
         *_tuplify_precomps(precomps),
         L=L,
         nside=nside,
-        sampling=sampling,
+        # A reduced Gaussian grid takes the GL latitudinal step at its own rings
+        sampling="gl" if samples.is_reduced_gaussian(sampling) else sampling,
         reality=reality,
         spmd=spmd,
         L_lower=L_lower,
