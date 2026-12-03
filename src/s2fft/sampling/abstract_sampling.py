@@ -77,27 +77,38 @@ class AbstractSampling(abc.ABC):
         """Shape of a signal on this sampling."""
         return s2_samples.f_shape(self.L, self.sampling)
 
-    def forward_sht(self, f: jnp.ndarray) -> Alm:
-        """Forward spin-spherical harmonic transform, via :func:`spherical.forward`."""
+    def forward_sht(self, f: jnp.ndarray, *, method: str = "jax") -> Alm:
+        """
+        Forward spin-spherical harmonic transform, via :func:`spherical.forward`.
+        ``method`` is ``"jax"`` or ``"jax_cuda"``. The latter changes only the HEALPix
+        FFT, so for an equiangular sampling it gives the result of ``"jax"``.
+        """
+        if method not in ("jax", "jax_cuda"):
+            raise ValueError(f"method must be 'jax' or 'jax_cuda', got {method!r}.")
         flm = spherical.forward(
             f,
             self.L,
             spin=self.spin,
             sampling=self.sampling,
-            method="jax",
+            method=method,
             reality=self.reality,
             L_lower=self.L_lower,
         )
         return Alm(array=flm, L=self.L, spin=self.spin, reality=self.reality)
 
-    def inverse_sht(self, alm: Alm) -> jnp.ndarray:
-        """Inverse spin-spherical harmonic transform, via :func:`spherical.inverse`."""
+    def inverse_sht(self, alm: Alm, *, method: str = "jax") -> jnp.ndarray:
+        """
+        Inverse spin-spherical harmonic transform, via :func:`spherical.inverse`.
+        ``method`` is ``"jax"`` or ``"jax_cuda"``, as in :meth:`forward_sht`.
+        """
+        if method not in ("jax", "jax_cuda"):
+            raise ValueError(f"method must be 'jax' or 'jax_cuda', got {method!r}.")
         return spherical.inverse(
             alm.array,
             self.L,
             spin=self.spin,
             sampling=self.sampling,
-            method="jax",
+            method=method,
             reality=self.reality,
             L_lower=self.L_lower,
         )

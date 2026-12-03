@@ -72,6 +72,35 @@ def test_sht_matches_old_api(flm_generator, L, spin, sampling, reality):
 
 
 @pytest.mark.parametrize("L", L_to_test)
+@pytest.mark.parametrize("sampling", list(equiangular_classes))
+@pytest.mark.filterwarnings("ignore::RuntimeWarning")
+def test_sht_method_jax_cuda_matches_old_api(flm_generator, L, sampling):
+    # jax_cuda changes only the HEALPix FFT, so on an equiangular sampling it runs on
+    # any device and must match the old API called with the same method.
+    s, nside = build_sampling(sampling, L, 0, False)
+    flm = flm_generator(L=s.L)
+    f_old = s2fft.inverse(flm, s.L, 0, nside, sampling, method="jax_cuda")
+    f_new = s.inverse_sht(s2fft.Alm(array=flm, L=s.L), method="jax_cuda")
+    np.testing.assert_array_equal(f_new, f_old)
+    flm_old = s2fft.forward(f_old, s.L, 0, nside, sampling, method="jax_cuda")
+    np.testing.assert_array_equal(
+        s.forward_sht(f_old, method="jax_cuda").array, flm_old
+    )
+
+
+@pytest.mark.parametrize("sampling", sampling_to_test)
+def test_sht_method_rejected(sampling):
+    s, nside = build_sampling(sampling, 6, 0, False)
+    f = np.zeros(s.shape)
+    with pytest.raises(ValueError):
+        s.forward_sht(f, method="numpy")
+    with pytest.raises(ValueError):
+        s.inverse_sht(
+            s2fft.Alm(array=np.zeros((s.L, 2 * s.L - 1)), L=s.L), method="torch"
+        )
+
+
+@pytest.mark.parametrize("L", L_to_test)
 @pytest.mark.parametrize("sampling", wigner_sampling_to_test)
 @pytest.mark.parametrize("reality", reality_to_test)
 @pytest.mark.filterwarnings("ignore::RuntimeWarning")
@@ -173,6 +202,47 @@ def test_alm_layouts(flm_generator, L):
     assert alm_hp.layout == "hp"
     np.testing.assert_allclose(alm_hp.to_2d().array, flm_real, atol=1e-14)
 
+    # A conversion to the layout already held returns the same Alm.
+    assert alm.to_2d() is alm
+    assert alm_1d.to_1d() is alm_1d
+    assert alm_hp.to_hp() is alm_hp
+
+
+@pytest.mark.parametrize("L", L_to_test)
+def test_alm_layout_from_shape(flm_generator, L):
+    flm = flm_generator(L=L, reality=True)
+    flm_1d = reindex.flm_2d_to_1d_fast(flm, L)
+    flm_hp = reindex.flm_2d_to_hp_fast(flm, L)
+    assert s2fft.Alm(array=flm, L=L).layout == "2d"
+    assert s2fft.Alm(array=flm_1d, L=L).layout == "1d"
+    assert s2fft.Alm(array=flm_hp, L=L).layout == "hp"
+    assert s2fft.Alm(array=np.stack([flm_1d, flm_1d]), L=L).layout == "1d"
+    with pytest.raises(ValueError):
+        s2fft.Alm(array=flm[:, :-1], L=L)
+
+
+@pytest.mark.parametrize("L", L_to_test)
+def test_alm_layouts_batch(flm_generator, L):
+    flms = np.stack([flm_generator(L=L, reality=True) for _ in range(3)])
+    alm = s2fft.Alm(array=flms, L=L, reality=True)
+    assert alm.layout == "2d"
+
+    alm_1d = alm.to_1d()
+    assert alm_1d.array.shape == (3, L**2)
+    for i in range(3):
+        np.testing.assert_array_equal(
+            alm_1d.array[i], reindex.flm_2d_to_1d_fast(flms[i], L)
+        )
+    np.testing.assert_array_equal(alm_1d.to_2d().array, flms)
+
+    alm_hp = alm.to_hp()
+    assert alm_hp.array.shape == (3, L * (L + 1) // 2)
+    for i in range(3):
+        np.testing.assert_array_equal(
+            alm_hp.array[i], reindex.flm_2d_to_hp_fast(flms[i], L)
+        )
+    np.testing.assert_allclose(alm_hp.to_2d().array, flms, atol=1e-14)
+
 
 @pytest.mark.healpy
 @pytest.mark.parametrize("L", L_to_test)
@@ -211,6 +281,16 @@ def test_alm_rotate(flm_generator, L):
     np.testing.assert_array_equal(
         rotated.array, rotation.rotate_flms(flm, L, (0.1, 0.2, 0.3))
     )
+
+    flms = np.stack([flm_generator(L=L) for _ in range(3)])
+    rotated_batch = s2fft.Alm(array=flms, L=L).rotate(0.1, 0.2, 0.3)
+    assert rotated_batch.array.shape == flms.shape
+    for i in range(3):
+        np.testing.assert_allclose(
+            rotated_batch.array[i],
+            rotation.rotate_flms(flms[i], L, (0.1, 0.2, 0.3)),
+            atol=1e-14,
+        )
 
 
 @pytest.mark.parametrize(

@@ -44,11 +44,11 @@ class ReducedGaussianSampling(AbstractSampling):
         """Not implemented (#434)."""
         raise NotImplementedError(NOT_IMPLEMENTED)
 
-    def forward_sht(self, f: jnp.ndarray) -> Alm:
+    def forward_sht(self, f: jnp.ndarray, *, method: str = "jax") -> Alm:
         """Not implemented (#434)."""
         raise NotImplementedError(NOT_IMPLEMENTED)
 
-    def inverse_sht(self, alm: Alm) -> jnp.ndarray:
+    def inverse_sht(self, alm: Alm, *, method: str = "jax") -> jnp.ndarray:
         """Not implemented (#434)."""
         raise NotImplementedError(NOT_IMPLEMENTED)
 

@@ -53,33 +53,42 @@ class HealpixSampling(AbstractSampling):
         """Shape of a signal on this sampling, :math:`(12 N_{side}^2,)`."""
         return s2_samples.f_shape(self.L, "healpix", self.nside)
 
-    def forward_sht(self, f: jnp.ndarray, iter: int = 0) -> Alm:
+    def forward_sht(self, f: jnp.ndarray, iter: int = 0, *, method: str = "jax") -> Alm:
         """
         Forward spin-spherical harmonic transform, via :func:`spherical.forward`, with
-        ``iter`` iterations of iterative refinement.
+        ``iter`` iterations of iterative refinement. ``method`` is ``"jax"``, or
+        ``"jax_cuda"`` for the HEALPix FFT of the s2fft CUDA plug-in.
         """
+        if method not in ("jax", "jax_cuda"):
+            raise ValueError(f"method must be 'jax' or 'jax_cuda', got {method!r}.")
         flm = spherical.forward(
             f,
             self.L,
             spin=self.spin,
             nside=self.nside,
             sampling="healpix",
-            method="jax",
+            method=method,
             reality=self.reality,
             L_lower=self.L_lower,
             iter=iter,
         )
         return Alm(array=flm, L=self.L, spin=self.spin, reality=self.reality)
 
-    def inverse_sht(self, alm: Alm) -> jnp.ndarray:
-        """Inverse spin-spherical harmonic transform, via :func:`spherical.inverse`."""
+    def inverse_sht(self, alm: Alm, *, method: str = "jax") -> jnp.ndarray:
+        """
+        Inverse spin-spherical harmonic transform, via :func:`spherical.inverse`.
+        ``method`` is ``"jax"``, or ``"jax_cuda"`` for the HEALPix FFT of the s2fft
+        CUDA plug-in.
+        """
+        if method not in ("jax", "jax_cuda"):
+            raise ValueError(f"method must be 'jax' or 'jax_cuda', got {method!r}.")
         return spherical.inverse(
             alm.array,
             self.L,
             spin=self.spin,
             nside=self.nside,
             sampling="healpix",
-            method="jax",
+            method=method,
             reality=self.reality,
             L_lower=self.L_lower,
         )
