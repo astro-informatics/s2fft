@@ -5,6 +5,7 @@ import numpy as np
 from jax import jit, vmap
 
 import s2fft
+from s2fft.sampling import s2_samples
 from s2fft.sampling import so3_samples as samples
 from s2fft.transforms import c_backend_spherical as c_sph
 from s2fft.utils import torch_wrapper
@@ -22,6 +23,7 @@ def inverse(
     precomps: list = None,
     L_lower: int = 0,
     _ssht_backend: int = 1,
+    n_gauss: int = None,
 ) -> np.ndarray:
     r"""
     Wrapper for the inverse Wigner transform, i.e. inverse Fourier transform on
@@ -49,7 +51,8 @@ def inverse(
             if sampling="healpix".  Defaults to None.
 
         sampling (str, optional): Sampling scheme.  Supported sampling schemes include
-            {"mw", "mwss", "dh", "gl", "healpix"}.  Defaults to "mw".
+            {"mw", "mwss", "dh", "gl", "healpix", "octahedral", "reduced_gaussian"}.
+            The last two are not supported by the "numpy" method.  Defaults to "mw".
 
         method (str, optional): Execution mode in {"numpy", "jax", "jax_ssht"}.
             Defaults to "numpy".
@@ -70,8 +73,15 @@ def inverse(
             (set to 0) recursions or pick up ducc0 (set to 1) accelerated experimental
             backend. Use with caution.
 
+        n_gauss (int, optional): Gaussian grid number, the number of :math:`\beta`
+            rings between a pole and the equator.  Only required if
+            sampling="octahedral" or "reduced_gaussian".  Defaults to None.
+
     Raises:
         ValueError: Transform method not recognised.
+
+        ValueError: Sampling "octahedral" or "reduced_gaussian" with method "numpy" or
+            "jax_ssht".
 
     Returns:
         np.ndarray:  Signal on the on :math:`SO(3)` with shape :math:`[n_{\gamma},
@@ -87,6 +97,11 @@ def inverse(
         warn_precomps_deprecated()
     if method not in _inverse_functions:
         raise ValueError(f"Method {method} not recognised.")
+    if s2_samples.is_reduced_gaussian(sampling) and method in ("numpy", "jax_ssht"):
+        raise ValueError(
+            f"Method {method} does not support sampling={sampling}, "
+            'use method "jax" or "torch".'
+        )
 
     inverse_kwargs = {
         "flmn": flmn,
@@ -99,6 +114,9 @@ def inverse(
 
     if method in ("jax", "numpy", "torch"):
         inverse_kwargs.update(nside=nside)
+
+    if method in ("jax", "torch"):
+        inverse_kwargs["n_gauss"] = n_gauss
 
     if method == "jax_ssht":
         if sampling.lower() == "healpix":
@@ -205,6 +223,7 @@ def inverse_jax(
     reality: bool = False,
     precomps: list = None,
     L_lower: int = 0,
+    n_gauss: int = None,
 ) -> jnp.ndarray:
     r"""
     Compute the inverse Wigner transform (JAX).
@@ -231,7 +250,8 @@ def inverse_jax(
             if sampling="healpix".  Defaults to None.
 
         sampling (str, optional): Sampling scheme.  Supported sampling schemes include
-            {"mw", "mwss", "dh", "gl", "healpix"}.  Defaults to "mw".
+            {"mw", "mwss", "dh", "gl", "healpix", "octahedral", "reduced_gaussian"}.
+            Defaults to "mw".
 
         reality (bool, optional): Whether the signal on the sphere is real.  If so,
             conjugate symmetry is exploited to reduce computational costs.  Defaults to
@@ -245,19 +265,25 @@ def inverse_jax(
         L_lower (int, optional): Harmonic lower-bound. Transform will only be computed
             for :math:`\texttt{L_lower} \leq \ell < \texttt{L}`. Defaults to 0.
 
+        n_gauss (int, optional): Gaussian grid number, the number of :math:`\beta`
+            rings between a pole and the equator.  Only required if
+            sampling="octahedral" or "reduced_gaussian".  Defaults to None.
+
     Returns:
         jnp.ndarray: Signal on the sphere.
 
     """
     if precomps is not None:
         warn_precomps_deprecated()
-    return _inverse_jax(flmn, L, N, nside, sampling, reality, L_lower)
+    return _inverse_jax(flmn, L, N, nside, sampling, reality, L_lower, n_gauss)
 
 
-@partial(jit, static_argnums=(1, 2, 3, 4, 5, 6))
-def _inverse_jax(flmn, L, N, nside, sampling, reality, L_lower):
+@partial(jit, static_argnums=(1, 2, 3, 4, 5, 6, 7))
+def _inverse_jax(flmn, L, N, nside, sampling, reality, L_lower, n_gauss):
     """Implementation of :func:`inverse_jax`, jitted, without its deprecated argument."""
-    fban = jnp.zeros(samples.f_shape(L, N, sampling, nside), dtype=jnp.complex128)
+    fban = jnp.zeros(
+        samples.f_shape(L, N, sampling, nside, n_gauss), dtype=jnp.complex128
+    )
 
     flmn = flmn.at[:, L_lower:].set(
         jnp.einsum(
@@ -273,7 +299,7 @@ def _inverse_jax(flmn, L, N, nside, sampling, reality, L_lower):
 
     def func(flm, spin):
         return (-1) ** jnp.abs(spin) * s2fft.inverse_jax(
-            flm, L, -spin, nside, sampling, False, None, False, L_lower
+            flm, L, -spin, nside, sampling, False, None, False, L_lower, n_gauss=n_gauss
         )
 
     fban = fban.at[N - 1 + n_start_ind :].set(
@@ -353,6 +379,7 @@ def forward(
     precomps: list = None,
     L_lower: int = 0,
     _ssht_backend: int = 1,
+    n_gauss: int = None,
 ) -> np.ndarray:
     r"""
     Wrapper for the forward Wigner transform, i.e. Fourier transform on
@@ -382,7 +409,8 @@ def forward(
             if sampling="healpix".  Defaults to None.
 
         sampling (str, optional): Sampling scheme.  Supported sampling schemes include
-            {"mw", "mwss", "dh", "gl", "healpix"}.  Defaults to "mw".
+            {"mw", "mwss", "dh", "gl", "healpix", "octahedral", "reduced_gaussian"}.
+            The last two are not supported by the "numpy" method.  Defaults to "mw".
 
         method (str, optional): Execution mode in {"numpy", "jax", "jax_ssht"}.
             Defaults to "numpy".
@@ -403,8 +431,15 @@ def forward(
             (set to 0) recursions or pick up ducc0 (set to 1) accelerated experimental
             backend. Use with caution.
 
+        n_gauss (int, optional): Gaussian grid number, the number of :math:`\beta`
+            rings between a pole and the equator.  Only required if
+            sampling="octahedral" or "reduced_gaussian".  Defaults to None.
+
     Raises:
         ValueError: Transform method not recognised.
+
+        ValueError: Sampling "octahedral" or "reduced_gaussian" with method "numpy" or
+            "jax_ssht".
 
     Returns:
         np.ndarray: Wigner coefficients `flmn` with shape :math:`[2N-1, L, 2L-1]`.
@@ -418,6 +453,11 @@ def forward(
         warn_precomps_deprecated()
     if method not in _inverse_functions:
         raise ValueError(f"Method {method} not recognised.")
+    if s2_samples.is_reduced_gaussian(sampling) and method in ("numpy", "jax_ssht"):
+        raise ValueError(
+            f"Method {method} does not support sampling={sampling}, "
+            'use method "jax" or "torch".'
+        )
 
     forward_kwargs = {
         "f": f,
@@ -430,6 +470,9 @@ def forward(
 
     if method in ("jax", "numpy", "torch"):
         forward_kwargs.update(nside=nside)
+
+    if method in ("jax", "torch"):
+        forward_kwargs["n_gauss"] = n_gauss
 
     if method == "jax_ssht":
         if sampling.lower() == "healpix":
@@ -542,6 +585,7 @@ def forward_jax(
     reality: bool = False,
     precomps: list = None,
     L_lower: int = 0,
+    n_gauss: int = None,
 ) -> jnp.ndarray:
     r"""
     Compute the forward Wigner transform (JAX).
@@ -570,7 +614,8 @@ def forward_jax(
             if sampling="healpix".  Defaults to None.
 
         sampling (str, optional): Sampling scheme.  Supported sampling schemes include
-            {"mw", "mwss", "dh", "gl", "healpix"}.  Defaults to "mw".
+            {"mw", "mwss", "dh", "gl", "healpix", "octahedral", "reduced_gaussian"}.
+            Defaults to "mw".
 
         reality (bool, optional): Whether the signal on the sphere is real.  If so,
             conjugate symmetry is exploited to reduce computational costs.  Defaults to
@@ -584,17 +629,21 @@ def forward_jax(
         L_lower (int, optional): Harmonic lower-bound. Transform will only be computed
             for :math:`\texttt{L_lower} \leq \ell < \texttt{L}`. Defaults to 0.
 
+        n_gauss (int, optional): Gaussian grid number, the number of :math:`\beta`
+            rings between a pole and the equator.  Only required if
+            sampling="octahedral" or "reduced_gaussian".  Defaults to None.
+
     Returns:
         jnp.ndarray: Wigner coefficients `flmn` with shape :math:`[2N-1, L, 2L-1]`.
 
     """
     if precomps is not None:
         warn_precomps_deprecated()
-    return _forward_jax(f, L, N, nside, sampling, reality, L_lower)
+    return _forward_jax(f, L, N, nside, sampling, reality, L_lower, n_gauss)
 
 
-@partial(jit, static_argnums=(1, 2, 3, 4, 5, 6))
-def _forward_jax(f, L, N, nside, sampling, reality, L_lower):
+@partial(jit, static_argnums=(1, 2, 3, 4, 5, 6, 7))
+def _forward_jax(f, L, N, nside, sampling, reality, L_lower, n_gauss):
     """Implementation of :func:`forward_jax`, jitted, without its deprecated argument."""
     flmn = jnp.zeros(samples.flmn_shape(L, N), dtype=jnp.complex128)
 
@@ -609,7 +658,7 @@ def _forward_jax(f, L, N, nside, sampling, reality, L_lower):
 
     def func(fba, spin):
         return (-1) ** jnp.abs(spin) * s2fft.forward_jax(
-            fba, L, -spin, nside, sampling, False, None, False, L_lower
+            fba, L, -spin, nside, sampling, False, None, False, L_lower, n_gauss=n_gauss
         )
 
     flmn = flmn.at[N - 1 + n_start_ind :].set(vmap(func)(fban, spins))
