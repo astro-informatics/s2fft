@@ -19,9 +19,9 @@ from s2fft.utils.quadrature import (
 )
 
 
-@_partial(_jit, static_argnums=(0, 1, 2))
+@_partial(_jit, static_argnums=(0, 1, 2, 3))
 def quad_weights_transform(
-    L: int, sampling: str = "mwss", nside: int = 0
+    L: int, sampling: str = "mwss", nside: int = 0, n_gauss: int = None
 ) -> jnp.ndarray:
     r"""
     Compute quadrature weights for :math:`\theta` and :math:`\phi`
@@ -35,10 +35,15 @@ def quad_weights_transform(
         L (int): Harmonic band-limit.
 
         sampling (str, optional): Sampling scheme.  Supported sampling schemes include
-            {"mwss", "dh", "gl", "healpix", "cc", "f2"}.  Defaults to "mwss".
+            {"mwss", "dh", "gl", "healpix", "cc", "f2", "octahedral",
+            "reduced_gaussian"}.  Defaults to "mwss".
 
         nside (int, optional): HEALPix Nside resolution parameter.  Only required
             if sampling="healpix".  Defaults to None.
+
+        n_gauss (int, optional): Gaussian grid number :math:`N`, the number of
+            :math:`\theta` rings between a pole and the equator.  Only required if
+            sampling="octahedral" or "reduced_gaussian".  Defaults to None.
 
     Raises:
         ValueError: Invalid sampling scheme.
@@ -72,12 +77,17 @@ def quad_weights_transform(
     elif sampling.lower() == "f2":
         return quad_weights_f2(L)
 
+    elif samples.is_reduced_gaussian(sampling):
+        return quad_weights_reduced_gaussian(sampling, n_gauss)
+
     else:
         raise ValueError(f"Sampling scheme sampling={sampling} not supported")
 
 
-@_partial(_jit, static_argnums=(0, 1, 2))
-def quad_weights(L: int = None, sampling: str = "mw", nside: int = None) -> jnp.ndarray:
+@_partial(_jit, static_argnums=(0, 1, 2, 3))
+def quad_weights(
+    L: int = None, sampling: str = "mw", nside: int = None, n_gauss: int = None
+) -> jnp.ndarray:
     r"""
     Compute quadrature weights for :math:`\theta` and :math:`\phi`
     integration for various sampling schemes. JAX implementation of
@@ -88,12 +98,17 @@ def quad_weights(L: int = None, sampling: str = "mw", nside: int = None) -> jnp.
             Defaults to None.
 
         sampling (str, optional): Sampling scheme.  Supported sampling schemes include
-            {"mw", "mwss", "dh", "gl", "healpix", "cc", "f2"}.  Defaults to "mw".
+            {"mw", "mwss", "dh", "gl", "healpix", "cc", "f2", "octahedral",
+            "reduced_gaussian"}.  Defaults to "mw".
 
         spin (int, optional): Harmonic spin. Defaults to 0.
 
         nside (int, optional): HEALPix Nside resolution parameter.  Only required
             if sampling="healpix".  Defaults to None.
+
+        n_gauss (int, optional): Gaussian grid number :math:`N`, the number of
+            :math:`\theta` rings between a pole and the equator.  Only required if
+            sampling="octahedral" or "reduced_gaussian".  Defaults to None.
 
     Raises:
         ValueError: Invalid sampling scheme.
@@ -123,6 +138,9 @@ def quad_weights(L: int = None, sampling: str = "mw", nside: int = None) -> jnp.
 
     elif sampling.lower() == "f2":
         return quad_weights_f2(L)
+
+    elif samples.is_reduced_gaussian(sampling):
+        return quad_weights_reduced_gaussian(sampling, n_gauss)
 
     else:
         raise ValueError(f"Sampling scheme sampling={sampling} not implemented")
@@ -219,6 +237,29 @@ def quad_weights_gl(L: int) -> jnp.ndarray:
 
     """
     return quad_weights_gl_theta_only(L) * 2 * jnp.pi / samples.nphi_equiang(L, "gl")
+
+
+@_partial(_jit, static_argnums=(0, 1))
+def quad_weights_reduced_gaussian(sampling: str, n_gauss: int) -> jnp.ndarray:
+    r"""
+    Compute quadrature weights for :math:`\theta` and :math:`\phi` integration on a
+    reduced Gaussian grid: on each ring, the Gauss-Legendre weight of the ring times
+    :math:`2\pi / n_{\phi}`, for the :math:`n_{\phi}` samples of the ring. JAX
+    implementation of :func:`s2fft.quadrature.quad_weights_reduced_gaussian`.
+
+    Args:
+        sampling (str): Sampling scheme, "octahedral" or "reduced_gaussian".
+
+        n_gauss (int): Gaussian grid number :math:`N`, the number of :math:`\theta`
+            rings between a pole and the equator.
+
+    Returns:
+        jnp.ndarray: Weights computed for each :math:`\theta` (weights are identical
+        as :math:`\phi` varies for given :math:`\theta`).
+
+    """
+    nphi = samples.nphi_reduced_gaussian(sampling, n_gauss)
+    return quad_weights_gl_theta_only(nphi.size) * 2 * jnp.pi / nphi
 
 
 @_partial(_jit, static_argnums=(0))
