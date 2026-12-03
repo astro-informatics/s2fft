@@ -72,7 +72,7 @@ def compute_slice(beta: float, el: int, L: int, mm: int) -> jnp.ndarray:
 
 
 @partial(jit, static_argnums=(2, 3))
-def reindex(dl: np.ndarray, el: int, L: int, mm: int) -> jnp.ndarray:
+def reindex(dl: jnp.ndarray, el: int, L: int, mm: int) -> jnp.ndarray:
     r"""
     Reorders indexing of Wigner-d matrix.
 
