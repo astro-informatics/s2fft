@@ -70,3 +70,7 @@ Where possible some problems may be automatically fixed - in this case the updat
 ## Code of conduct
 
 We expect all contributors to S2FFT to follow our [code of conduct](CODE_OF_CONDUCT.md).
+
+## AI usage
+
+Whenever large language models (LLMs) or other AI tools are used, their use must abide by our [AI usage policy](AI_USAGE_POLICY.md).
