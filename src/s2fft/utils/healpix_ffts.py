@@ -11,14 +11,21 @@ from jax._src.numpy.util import promote_dtypes_complex
 from jax.core import ShapedArray
 
 try:
-    from s2fft_lib import _s2fft
+    from s2fft_cuda13_plugin import _s2fft
 except ImportError:
-    # s2fft_lib is a compiled extension module containing CUDA kernels for more
-    # efficient HEALPix FFTs. As extension module may not compile on all
-    # systems we guard import here to allow still using the package when the
-    # module is not available
-    warn("s2fft_lib extension module not available", stacklevel=-2)
-    _s2fft = None
+    try:
+        from s2fft_cuda12_plugin import _s2fft
+    except ImportError:
+        # _s2fft is the compiled extension module containing CUDA kernels for more
+        # efficient HEALPix FFTs. It is shipped by the separate plugin packages
+        # s2fft-cuda12-plugin and s2fft-cuda13-plugin (extras s2fft[cuda12] and
+        # s2fft[cuda13]), so we guard the import here to allow still using the
+        # package when the module is not available
+        warn(
+            'The s2fft CUDA plugin is not installed (pip install "s2fft[cuda]")',
+            stacklevel=-2,
+        )
+        _s2fft = None
 
 from s2fft.sampling import s2_samples as samples
 from s2fft.utils._dtype_association import compatible_complex_dtype
@@ -617,7 +624,8 @@ def _healpix_fft_cuda_abstract(f, L, nside, reality, fft_type, norm, adjoint):
         worksize = _s2fft.build_descriptor_C128(
             nside, L, reality, forward, normalize, adjoint
         )
-        worksize //= 16  # 16 bytes per C128 element
+        # 16 bytes per C128 element; rounds up and keeps each batch row non-empty.
+        worksize = worksize // 16 + 1
         workspace_shape = (worksize,)
         workspace_dtype = np.complex128
     else:
@@ -625,7 +633,8 @@ def _healpix_fft_cuda_abstract(f, L, nside, reality, fft_type, norm, adjoint):
         worksize = _s2fft.build_descriptor_C64(
             nside, L, reality, forward, normalize, adjoint
         )
-        worksize //= 8  # 8 bytes per C64 element
+        # 8 bytes per C64 element; rounds up and keeps each batch row non-empty.
+        worksize = worksize // 8 + 1
         workspace_shape = (worksize,)
         workspace_dtype = np.complex64
     # Step 3: Define output shapes based on FFT type.
@@ -668,14 +677,15 @@ class MissingCUDASupport(Exception):  # noqa: D101
 class MissingExtensionModule(Exception):  # noqa: D101
     def __init__(self):  # noqa: D107
         super().__init__(
-            "The s2fft_lib extension module is not available. This is likely due to it "
-            "not being built successfully when the package was installed."
+            "The s2fft CUDA plugin is not available. Install it with "
+            '`pip install "s2fft[cuda12]"` or `pip install "s2fft[cuda13]"` '
+            '(`pip install "s2fft[cuda]"` selects CUDA 12).'
         )
 
 
 def _check_extension_module():
     """
-    Checks s2fft_lib extension module is available and compiled with CUDA support.
+    Checks the s2fft CUDA plugin is available and compiled with CUDA support.
 
     If not true and appropriate error is raised.
     """
@@ -704,34 +714,31 @@ def _healpix_fft_cuda_lowering(ctx, f, *, L, nside, reality, fft_type, norm, adj
         The result of the FFI call.
 
     """
-    # Step 1: Get the abstract evaluation results for the outputs.
+    # Step 1: Check if CUDA support is compiled in.
+    if not _s2fft.COMPILED_WITH_CUDA:
+        raise MissingCUDASupport()
+
+    # Step 2: Get the abstract evaluation results for the outputs.
     (_, aval_out, _) = ctx.avals_out
 
-    # Step 2: Get lowering information (double precision, forward/backward, normalize).
+    # Step 3: Get lowering information (double precision, forward/backward, normalize).
     is_double, forward, normalize = _get_lowering_info(fft_type, norm, aval_out.dtype)
 
-    # Step 3: Select the appropriate FFI lowering function based on precision.
-    # We use operand_output_aliases={0: 0} to tell XLA that the input buffer (operand 0)
-    # can be reused for the output buffer (output 0). This allows XLA to perform the
-    # operation in-place if possible. Crucially, JAX manages this aliasing: if the input
-    # buffer is needed elsewhere (e.g. for backpropagation or if the user holds a reference),
-    # JAX will automatically copy the input to a new buffer before passing it to the
-    # kernel, ensuring that the original input is not corrupted.
-    # User can force the operation to be in-place by donating the input buffer, e.g. via healpix_fft_cuda(..., donate_argnums=(0,)).
-    # Even though this is an intermediate output it will instruct XLA that this is safe to reuse for the output of the primitive,
-    # and thus allows the kernel to run in-place without unnecessary copying.
-    # However, this is generally not needed and we can (generally) rely on XLA's optimizations to drop the input buffer if unused
-    # For more info .. check the XLA HLO of the operation
+    # Step 4: Select the appropriate FFI lowering function based on precision.
+    # NO operand-output alias here, deliberately. An earlier version declared result 0 as
+    # an alias of operand 0 (in-place reuse) which made the transform consume
+    # uninitialized memory whenever XLA's custom fusion pass materialized the aliased
+    # result as a fresh buffer without copying the operand into it, and even with a
+    # handler-side copy the alias changes XLA's buffer liveness unsoundly around
+    # fused custom calls. Result 0 is therefore always a plain output buffer, and the
+    # CUDA handler copies the operand into it before transforming in place
+    # (see plugins/s2fft-cuda/lib/src/extensions.cc) -- sound under every XLA lowering path.
     if is_double:
-        ffi_lowered = jax.ffi.ffi_lowering(
-            "healpix_fft_cuda_c128", operand_output_aliases={0: 0}
-        )
+        ffi_lowered = jax.ffi.ffi_lowering("healpix_fft_cuda_c128")
     else:
-        ffi_lowered = jax.ffi.ffi_lowering(
-            "healpix_fft_cuda_c64", operand_output_aliases={0: 0}
-        )
+        ffi_lowered = jax.ffi.ffi_lowering("healpix_fft_cuda_c64")
 
-    # Step 4: Call the FFI lowering function with the context and parameters.
+    # Step 5: Call the FFI lowering function with the context and parameters.
     return ffi_lowered(
         ctx,
         f,
