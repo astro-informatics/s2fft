@@ -81,6 +81,15 @@ jobs:
     # healpy to be installed to avoid issues when trying to build these packages)
     runs-on: ${{ matrix.os }}
     needs: tests-non-cached
+    env:
+      # --xla_cpu_multi_thread_eigen=false: XLA:CPU passes its intra-op Eigen thread pool
+      # to the DUCC FFT of each FFT thunk. In the N320 case of
+      # test_wigner_transform_reduced_gaussian, concurrent ring FFTs can hold every thread
+      # of the pool in ducc0's latch::wait, and no thread is left to run their subtasks.
+      # On a 2-core Colab CPU the test did not finish within 900 s without the flag and
+      # passes in 22 to 27 s with it. tests/test_spherical_custom_grads.py takes 330 s
+      # with the flag and 335 s without.
+      XLA_FLAGS: --xla_cpu_multi_thread_eigen=false
     strategy:
       matrix:
         python-version: ["3.11", "3.12", "3.13"]
