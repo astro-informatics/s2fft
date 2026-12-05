@@ -6,6 +6,7 @@ import pytest
 
 from s2fft.sampling import reindex
 from s2fft.sampling import s2_samples as samples
+from s2fft.sampling.reduced_gaussian_tables import CLASSIC_NPHI_NORTH
 
 nside_to_test = [16, 32]
 
@@ -216,6 +217,24 @@ def test_samples_reduced_gaussian_n320():
     assert samples.f_shape(8, "reduced_gaussian", n_gauss=320) == (542_080,)
 
 
+@pytest.mark.parametrize("n_gauss", sorted(CLASSIC_NPHI_NORTH))
+def test_samples_reduced_gaussian_classic_tables(n_gauss: int):
+    # Each classic grid lists N ring sizes from the pole to the equator, products of 2, 3
+    # and 5 that never decrease towards the equator, with 4N on the ring at the equator
+    north = np.array(CLASSIC_NPHI_NORTH[n_gauss])
+    products = {
+        2**a * 3**b * 5**c for a in range(14) for b in range(9) for c in range(6)
+    }
+    assert north.size == n_gauss
+    assert north[-1] == 4 * n_gauss
+    assert np.all(np.diff(north) >= 0)
+    assert set(north.tolist()) <= products
+    np.testing.assert_array_equal(
+        samples.nphi_reduced_gaussian("reduced_gaussian", n_gauss),
+        np.concatenate((north, north[::-1])),
+    )
+
+
 @pytest.mark.parametrize(
     "sampling, n_gauss", [("octahedral", 8), ("reduced_gaussian", 320)]
 )
@@ -264,7 +283,7 @@ def test_m_max_reduced_gaussian(sampling: str, n_gauss: int, L: int):
 
 def test_samples_reduced_gaussian_exceptions():
     with pytest.raises(ValueError):
-        samples.nphi_reduced_gaussian("reduced_gaussian", 640)
+        samples.nphi_reduced_gaussian("reduced_gaussian", 100)
 
     with pytest.raises(ValueError):
         samples.nphi_reduced_gaussian("octahedral", 0)

@@ -1,34 +1,6 @@
 import numpy as np
 
-# Number of phi samples on each ring of the classic reduced Gaussian grid N320, from the
-# north pole to the equator; the southern rings mirror them. From ECMWF's Atlas library,
-# src/atlas/grid/detail/pl/classic_gaussian/N320.cc at commit 695fd13a, (C) Copyright
-# 2013 ECMWF, licensed under the Apache Licence Version 2.0.
-# fmt: off
-N320_NPHI_NORTH = np.array([
-    18, 25, 36, 40, 45, 50, 60, 64, 72, 72, 75, 81, 90, 96, 100, 108, 120, 120, 125,
-    135, 144, 144, 150, 160, 180, 180, 180, 192, 192, 200, 216, 216, 216, 225, 240, 240,
-    240, 250, 256, 270, 270, 288, 288, 288, 300, 300, 320, 320, 320, 324, 360, 360, 360,
-    360, 360, 360, 375, 375, 384, 384, 400, 400, 405, 432, 432, 432, 432, 450, 450, 450,
-    480, 480, 480, 480, 480, 486, 500, 500, 500, 512, 512, 540, 540, 540, 540, 540, 576,
-    576, 576, 576, 576, 576, 600, 600, 600, 600, 640, 640, 640, 640, 640, 640, 640, 648,
-    648, 675, 675, 675, 675, 720, 720, 720, 720, 720, 720, 720, 720, 720, 729, 750, 750,
-    750, 750, 768, 768, 768, 768, 800, 800, 800, 800, 800, 800, 810, 810, 864, 864, 864,
-    864, 864, 864, 864, 864, 864, 864, 864, 900, 900, 900, 900, 900, 900, 900, 900, 960,
-    960, 960, 960, 960, 960, 960, 960, 960, 960, 960, 960, 960, 960, 972, 972, 1000,
-    1000, 1000, 1000, 1000, 1000, 1000, 1000, 1024, 1024, 1024, 1024, 1024, 1024, 1080,
-    1080, 1080, 1080, 1080, 1080, 1080, 1080, 1080, 1080, 1080, 1080, 1080, 1080, 1125,
-    1125, 1125, 1125, 1125, 1125, 1125, 1125, 1125, 1125, 1125, 1125, 1125, 1125, 1152,
-    1152, 1152, 1152, 1152, 1152, 1152, 1152, 1152, 1200, 1200, 1200, 1200, 1200, 1200,
-    1200, 1200, 1200, 1200, 1200, 1200, 1200, 1200, 1200, 1200, 1200, 1200, 1215, 1215,
-    1215, 1215, 1215, 1215, 1215, 1280, 1280, 1280, 1280, 1280, 1280, 1280, 1280, 1280,
-    1280, 1280, 1280, 1280, 1280, 1280, 1280, 1280, 1280, 1280, 1280, 1280, 1280, 1280,
-    1280, 1280, 1280, 1280, 1280, 1280, 1280, 1280, 1280, 1280, 1280, 1280, 1280, 1280,
-    1280, 1280, 1280, 1280, 1280, 1280, 1280, 1280, 1280, 1280, 1280, 1280, 1280, 1280,
-    1280, 1280, 1280, 1280, 1280, 1280, 1280, 1280, 1280, 1280, 1280, 1280, 1280, 1280,
-    1280, 1280, 1280, 1280, 1280, 1280, 1280, 1280, 1280,
-])
-# fmt: on
+from s2fft.sampling.reduced_gaussian_tables import CLASSIC_NPHI_NORTH
 
 
 def ntheta(
@@ -382,8 +354,9 @@ def nphi_reduced_gaussian(sampling: str, n_gauss: int) -> np.ndarray:
     between a pole and the equator. On the octahedral grid O\ :math:`N`, ring
     :math:`i = 1, \dots, N` counted from the nearest pole has :math:`4i + 16` samples,
     as in ECMWF's ectrans (``parse_grid`` in ``src/programs/ectrans-benchmark.F90``).
-    The classic reduced Gaussian grid is supported for N320 only, with the ring sizes
-    of :data:`N320_NPHI_NORTH`. The southern rings mirror the northern ones.
+    The classic reduced Gaussian grids N16 to N1280 take the ring sizes of ECMWF,
+    from :data:`~s2fft.sampling.reduced_gaussian_tables.CLASSIC_NPHI_NORTH`. The
+    southern rings mirror the northern ones.
 
     Args:
         sampling (str): Sampling scheme, "octahedral" or "reduced_gaussian".
@@ -400,8 +373,8 @@ def nphi_reduced_gaussian(sampling: str, n_gauss: int) -> np.ndarray:
     """
     if sampling.lower() == "octahedral" and n_gauss is not None and n_gauss >= 1:
         north = 4 * np.arange(1, n_gauss + 1) + 16
-    elif sampling.lower() == "reduced_gaussian" and n_gauss == 320:
-        north = N320_NPHI_NORTH
+    elif sampling.lower() == "reduced_gaussian" and n_gauss in CLASSIC_NPHI_NORTH:
+        north = np.array(CLASSIC_NPHI_NORTH[n_gauss])
     else:
         raise ValueError(
             f"Sampling scheme sampling={sampling} with n_gauss={n_gauss} not supported"
