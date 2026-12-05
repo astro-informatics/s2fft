@@ -1,7 +1,11 @@
 import numpy as np
 
+from s2fft.sampling.reduced_gaussian_tables import CLASSIC_NPHI_NORTH
 
-def ntheta(L: int = None, sampling: str = "mw", nside: int = None) -> int:
+
+def ntheta(
+    L: int = None, sampling: str = "mw", nside: int = None, n_gauss: int = None
+) -> int:
     r"""
     Number of :math:`\theta` samples for sampling scheme at specified resolution.
 
@@ -10,10 +14,15 @@ def ntheta(L: int = None, sampling: str = "mw", nside: int = None) -> int:
             Defaults to None.
 
         sampling (str, optional): Sampling scheme.  Supported sampling schemes include
-            {"mw", "mwss", "dh", "gl", "healpix", "cc", "f2"}.  Defaults to "mw".
+            {"mw", "mwss", "dh", "gl", "healpix", "cc", "f2", "octahedral",
+            "reduced_gaussian"}.  Defaults to "mw".
 
         nside (int, optional): HEALPix Nside resolution parameter.  Only required
             if sampling="healpix".  Defaults to None.
+
+        n_gauss (int, optional): Gaussian grid number :math:`N`, the number of
+            :math:`\theta` rings between a pole and the equator.  Only required if
+            sampling="octahedral" or "reduced_gaussian".  Defaults to None.
 
     Raises:
         ValueError: L not specified when sampling not healpix.
@@ -63,6 +72,9 @@ def ntheta(L: int = None, sampling: str = "mw", nside: int = None) -> int:
             )
 
         return 4 * nside - 1
+
+    elif is_reduced_gaussian(sampling):
+        return nphi_reduced_gaussian(sampling, n_gauss).size
 
     else:
         raise ValueError(f"Sampling scheme sampling={sampling} not supported")
@@ -147,12 +159,15 @@ def m_offset(L: int, sampling: str) -> int:
         L (int): Harmonic band-limit.
 
         sampling (str): Sampling scheme.  Supported sampling schemes include
-            {"mw", "mwss", "dh", "gl", "healpix", "cc", "f2"}.
+            {"mw", "mwss", "dh", "gl", "healpix", "cc", "f2", "octahedral",
+            "reduced_gaussian"}.
 
     Returns:
         Integer binary (0/1) offset.
 
     """
+    if is_reduced_gaussian(sampling):
+        return 0
     return (
         1 if sampling.lower() == "healpix" or nphi_equiang(L, sampling) % 2 == 0 else 0
     )
@@ -237,6 +252,22 @@ def is_equiangular_in_theta(sampling: str) -> bool:
     return sampling.lower() in ("mw", "mwss", "dh", "cc", "f2")
 
 
+def is_reduced_gaussian(sampling: str) -> bool:
+    """
+    Whether the sampling scheme is a reduced Gaussian grid: Gauss-Legendre rings in θ
+    whose number of φ samples decreases towards the poles. Both the octahedral grids
+    and the classic reduced Gaussian grids of ECMWF are reduced Gaussian grids.
+
+    Args:
+        sampling (str): Sampling scheme.
+
+    Returns:
+        Boolean value.
+
+    """
+    return sampling.lower() in ("octahedral", "reduced_gaussian")
+
+
 def ftm_shape(L: int, sampling: str = "mw", nside: int = None) -> tuple[int, int]:
     r"""
     Shape of intermediate array, before/after latitudinal step.
@@ -314,7 +345,101 @@ def nphi_ring(t: int, nside: int = None) -> int:
         raise ValueError(f"Ring t={t} not contained by nside={nside}")
 
 
-def thetas(L: int = None, sampling: str = "mw", nside: int = None) -> np.ndarray:
+def nphi_reduced_gaussian(sampling: str, n_gauss: int) -> np.ndarray:
+    r"""
+    Number of :math:`\phi` samples on each :math:`\theta` ring of a reduced Gaussian
+    grid, from north to south.
+
+    The grid has :math:`2N` Gauss-Legendre rings, for :math:`N` = `n_gauss` rings
+    between a pole and the equator. On the octahedral grid O\ :math:`N`, ring
+    :math:`i = 1, \dots, N` counted from the nearest pole has :math:`4i + 16` samples,
+    as in ECMWF's ectrans (``parse_grid`` in ``src/programs/ectrans-benchmark.F90``).
+    The classic reduced Gaussian grids N16 to N1280 take the ring sizes of ECMWF,
+    from :data:`~s2fft.sampling.reduced_gaussian_tables.CLASSIC_NPHI_NORTH`. The
+    southern rings mirror the northern ones.
+
+    Args:
+        sampling (str): Sampling scheme, "octahedral" or "reduced_gaussian".
+
+        n_gauss (int): Gaussian grid number :math:`N`, the number of :math:`\theta`
+            rings between a pole and the equator.
+
+    Raises:
+        ValueError: Sampling scheme and n_gauss not supported.
+
+    Returns:
+        np.ndarray: Number of :math:`\phi` samples on each :math:`\theta` ring.
+
+    """
+    if sampling.lower() == "octahedral" and n_gauss is not None and n_gauss >= 1:
+        north = 4 * np.arange(1, n_gauss + 1) + 16
+    elif sampling.lower() == "reduced_gaussian" and n_gauss in CLASSIC_NPHI_NORTH:
+        north = np.array(CLASSIC_NPHI_NORTH[n_gauss])
+    else:
+        raise ValueError(
+            f"Sampling scheme sampling={sampling} with n_gauss={n_gauss} not supported"
+        )
+    return np.concatenate((north, north[::-1]))
+
+
+def m_max_reduced_gaussian(L: int, sampling: str, n_gauss: int) -> np.ndarray:
+    r"""
+    Highest order :math:`|m|` kept on each :math:`\theta` ring of a reduced Gaussian
+    grid, from north to south.
+
+    On ring :math:`t` the transforms keep the orders :math:`|m| \leq` `m_max[t]` and
+    drop the others, in both directions, as ECMWF's ectrans does with its cut-off
+    wavenumbers NMEN. The rule is that of ectrans' SETUP_GEOM
+    (``src/trans/common/internal/setup_geom_mod.F90``, lines 44-78 at release 1.6.0),
+    for the truncation NSMAX = L - 1 on the 2N rings: linear, quadratic or cubic
+    according to NSMAX. It gives `m_max[t]` :math:`\leq (n_{\phi, t} - 1) / 2`, so no
+    kept order aliases onto another on the ring.
+
+    Args:
+        L (int): Harmonic band-limit.
+
+        sampling (str): Sampling scheme, "octahedral" or "reduced_gaussian".
+
+        n_gauss (int): Gaussian grid number :math:`N`, the number of :math:`\theta`
+            rings between a pole and the equator.
+
+    Returns:
+        np.ndarray: Highest order :math:`|m|` kept on each :math:`\theta` ring.
+
+    """
+    nphi = nphi_reduced_gaussian(sampling, n_gauss)
+    nsmax = L - 1
+    ndgl = nphi.size
+    ndgnh = (ndgl + 1) // 2
+    nsmaxlin = ndgl - 1
+    # Sine of the latitude of the rings, north to south: the Gauss-Legendre nodes,
+    # which numpy makes symmetric about the equator, as ectrans does (sugaw_mod.F90)
+    mu = np.flip(np.polynomial.legendre.leggauss(ndgl)[0])
+    # Squared cosine of the latitude, computed as ectrans does (suleg_mod.F90:386-389)
+    r1mu2 = np.cos(np.arcsin(mu)) ** 2
+    if nsmax >= nsmaxlin or np.all(nphi == nphi.max()):
+        # Linear or full grid
+        return np.minimum(nsmax, (nphi - 1) // 2)
+    if nsmax >= ndgl * 2 // 3 - 1:
+        # Quadratic grid, the integer division coming before the product with r1mu2
+        cut = ((nphi - 1) / (2.0 + 3 * (nsmaxlin - nsmax) // ndgl * r1mu2)).astype(int)
+    else:
+        # Cubic grid
+        cut = ((nphi - 1) / (2.0 + r1mu2)).astype(int) - 1
+    # Orders kept never decrease from either pole to the equator
+    m_max = np.empty(ndgl, dtype=int)
+    m_max[0] = min(nsmax, cut[0])
+    for t in range(1, ndgnh):
+        m_max[t] = min(nsmax, max(m_max[t - 1], cut[t]))
+    m_max[-1] = min(nsmax, cut[-1])
+    for t in range(ndgl - 2, ndgnh - 1, -1):
+        m_max[t] = min(nsmax, max(m_max[t + 1], cut[t]))
+    return m_max
+
+
+def thetas(
+    L: int = None, sampling: str = "mw", nside: int = None, n_gauss: int = None
+) -> np.ndarray:
     r"""
     Compute :math:`\theta` samples for given sampling scheme.
 
@@ -323,17 +448,27 @@ def thetas(L: int = None, sampling: str = "mw", nside: int = None) -> np.ndarray
             Defaults to None.
 
         sampling (str, optional): Sampling scheme.  Supported sampling schemes include
-            {"mw", "mwss", "dh", "gl", "healpix", "cc", "f2"}.  Defaults to "mw".
+            {"mw", "mwss", "dh", "gl", "healpix", "cc", "f2", "octahedral",
+            "reduced_gaussian"}.  Defaults to "mw".
 
         nside (int, optional): HEALPix Nside resolution parameter.  Only required
             if sampling="healpix".  Defaults to None.
+
+        n_gauss (int, optional): Gaussian grid number :math:`N`, the number of
+            :math:`\theta` rings between a pole and the equator.  Only required if
+            sampling="octahedral" or "reduced_gaussian".  Defaults to None.
 
     Returns:
         np.ndarray: Array of :math:`\theta` samples for given sampling scheme.
 
     """
-    if sampling.lower() == "gl":
-        return np.flip(np.arccos(np.polynomial.legendre.leggauss(L)[0]))
+    # The rings of a reduced Gaussian grid are those of GL sampling with 2N rings
+    if sampling.lower() == "gl" or is_reduced_gaussian(sampling):
+        return np.flip(
+            np.arccos(
+                np.polynomial.legendre.leggauss(ntheta(L, sampling, nside, n_gauss))[0]
+            )
+        )
 
     t = np.arange(0, ntheta(L=L, sampling=sampling, nside=nside)).astype(np.float64)
 
@@ -470,6 +605,27 @@ def p2phi_ring(t: int, p: int, nside: int) -> np.ndarray:
     return factor * (p + shift)
 
 
+def phis_ring_reduced_gaussian(t: int, sampling: str, n_gauss: int) -> np.ndarray:
+    r"""
+    Compute :math:`\phi` samples for given :math:`\theta` ring of a reduced Gaussian
+    grid. The first sample of every ring is at :math:`\phi = 0`.
+
+    Args:
+        t (int): :math:`\theta` index of ring, from north to south.
+
+        sampling (str): Sampling scheme, "octahedral" or "reduced_gaussian".
+
+        n_gauss (int): Gaussian grid number :math:`N`, the number of :math:`\theta`
+            rings between a pole and the equator.
+
+    Returns:
+        np.ndarray: :math:`\phi` angles.
+
+    """
+    nphi = nphi_reduced_gaussian(sampling, n_gauss)[t]
+    return 2 * np.pi * np.arange(nphi) / nphi
+
+
 def phis_equiang(L: int, sampling: str = "mw") -> np.ndarray:
     r"""
     Compute :math:`\phi` samples for equiangular sampling scheme.
@@ -550,7 +706,9 @@ def ring_phase_shift_hp(
     return np.exp(sign * 1j * np.arange(m_start_ind, L) * phi_offset)
 
 
-def f_shape(L: int = None, sampling: str = "mw", nside: int = None) -> tuple[int]:
+def f_shape(
+    L: int = None, sampling: str = "mw", nside: int = None, n_gauss: int = None
+) -> tuple[int]:
     r"""
     Shape of spherical signal.
 
@@ -558,14 +716,21 @@ def f_shape(L: int = None, sampling: str = "mw", nside: int = None) -> tuple[int
         L (int, optional): Harmonic band-limit.
 
         sampling (str, optional): Sampling scheme.  Supported sampling schemes include
-            {"mw", "mwss", "dh", "gl", "healpix", "cc", "f2"}.  Defaults to "mw".
+            {"mw", "mwss", "dh", "gl", "healpix", "cc", "f2", "octahedral",
+            "reduced_gaussian"}.  Defaults to "mw".
 
         nside (int, optional): HEALPix Nside resolution parameter.  Only required
             if sampling="healpix".  Defaults to None.
 
+        n_gauss (int, optional): Gaussian grid number :math:`N`, the number of
+            :math:`\theta` rings between a pole and the equator.  Only required if
+            sampling="octahedral" or "reduced_gaussian".  Defaults to None.
+
     Returns:
         Tuple[int]: Pixel-space array dimensions with shape :math:`[n_{\theta}, n_{\phi}]`.
-        Note that "healpix" is instead indexed by a 1D array, with standard conventions.
+        Note that "healpix" is instead indexed by a 1D array, with standard conventions,
+        and "octahedral" and "reduced_gaussian" by a 1D array of the rings from north
+        to south, each from :math:`\phi = 0`.
 
     """
     if sampling.lower() != "healpix" and L is None:
@@ -580,6 +745,9 @@ def f_shape(L: int = None, sampling: str = "mw", nside: int = None) -> tuple[int
 
     if sampling.lower() == "healpix":
         return (12 * nside**2,)
+
+    elif is_reduced_gaussian(sampling):
+        return (int(nphi_reduced_gaussian(sampling, n_gauss).sum()),)
 
     else:
         return ntheta(L, sampling), nphi_equiang(L, sampling)
