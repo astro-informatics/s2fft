@@ -325,7 +325,7 @@ def forward_latitudinal_step_jax(
         ftm_in: Intermediate coefficients with indexing :math:`[\theta, m]`.
         beta_in: Array of polar angles in radians.
         L: Harmonic band-limit.
-        spin: Harmonic spin. Defaults to 0.
+        spin: Harmonic spin.
         nside: HEALPix Nside resolution parameter. Only required
             if sampling="healpix". Defaults to None.
         sampling: Sampling scheme. Supported sampling schemes include

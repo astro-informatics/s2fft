@@ -36,7 +36,7 @@ def quad_weights_transform(
         sampling: Sampling scheme. Supported sampling schemes include
             {"mwss", "dh", "gl", "healpix", "cc", "f2"}.
         nside: HEALPix Nside resolution parameter. Only required
-            if sampling="healpix". Defaults to None.
+            if sampling="healpix".
 
     Raises:
         ValueError: Invalid sampling scheme.
