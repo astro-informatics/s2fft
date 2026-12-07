@@ -14,7 +14,7 @@ def inverse(
     L: int,
     spin: int = 0,
     sampling: str = "mw",
-    nside: int = None,
+    nside: int  | None = None,
     reality: bool = False,
     L_lower: int = 0,
 ) -> np.ndarray:
@@ -58,7 +58,7 @@ def _inverse(
     spin: int = 0,
     sampling: str = "mw",
     method: str = "sov_fft_vectorized",
-    nside: int = None,
+    nside: int | None = None,
     reality: bool = False,
     L_lower: int = 0,
 ) -> np.ndarray:
@@ -120,7 +120,7 @@ def forward(
     L: int,
     spin: int = 0,
     sampling: str = "mw",
-    nside: int = None,
+    nside: int | None = None,
     reality: bool = False,
     L_lower: int = 0,
     iter: int = 0,
@@ -179,7 +179,7 @@ def _forward(
     spin: int = 0,
     sampling: str = "mw",
     method: str = "sov_fft_vectorized",
-    nside: int = None,
+    nside: int | None = None,
     reality: bool = False,
     L_lower: int = 0,
 ) -> np.ndarray:
