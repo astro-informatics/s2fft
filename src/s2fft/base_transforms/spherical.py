@@ -272,11 +272,11 @@ def _compute_inverse_direct(
             {"mw", "mwss", "dh", "gl", "healpix", "cc", "f2"}.
         thetas: Vector of sample positions in :math:`\theta` on the sphere.
         nside: HEALPix Nside resolution parameter. Only required
-            if sampling="healpix". Defaults to None.
+            if sampling="healpix".
         reality: Whether the signal on the sphere is real. If so,
             conjugate symmetry is exploited to reduce computational costs.
         L_lower: Harmonic lower-bound. Transform will only be computed
-            for :math:`\texttt{L_lower} \leq \ell < \texttt{L}`. Defaults to 0.
+            for :math:`\texttt{L_lower} \leq \ell < \texttt{L}`.
 
     Returns:
         Signal on the sphere.
@@ -336,7 +336,7 @@ def _compute_inverse_sov(
     spin: int,
     sampling: str,
     thetas: np.ndarray,
-    nside: int,
+    nside: int | None,
     reality: bool,
     L_lower: int,
 ) -> np.ndarray:
@@ -352,7 +352,7 @@ def _compute_inverse_sov(
             {"mw", "mwss", "dh", "gl", "healpix", "cc", "f2"}.
         thetas: Vector of sample positions in :math:`\theta` on the sphere.
         nside: HEALPix Nside resolution parameter. Only required
-            if sampling="healpix". Defaults to None.
+            if sampling="healpix".
         reality: Whether the signal on the sphere is real. If so,
             conjugate symmetry is exploited to reduce computational costs.
         L_lower: Harmonic lower-bound. Transform will only be computed
@@ -403,7 +403,7 @@ def _compute_inverse_sov_fft(
     spin: int,
     sampling: str,
     thetas: np.ndarray,
-    nside: int,
+    nside: int | None,
     reality: bool,
     L_lower: int,
 ) -> np.ndarray:
@@ -419,7 +419,7 @@ def _compute_inverse_sov_fft(
             {"mw", "mwss", "dh", "gl", "healpix", "cc", "f2"}.
         thetas: Vector of sample positions in :math:`\theta` on the sphere.
         nside: HEALPix Nside resolution parameter. Only required
-            if sampling="healpix". Defaults to None.
+            if sampling="healpix".
         reality: Whether the signal on the sphere is real. If so,
             conjugate symmetry is exploited to reduce computational costs.
         L_lower: Harmonic lower-bound. Transform will only be computed
@@ -489,7 +489,7 @@ def _compute_inverse_sov_fft_vectorized(
     spin: int,
     sampling: str,
     thetas: np.ndarray,
-    nside: int,
+    nside: int | None,
     reality: bool,
     L_lower: int,
 ) -> np.ndarray:
@@ -559,7 +559,7 @@ def _compute_forward_direct(
     sampling: str,
     thetas: np.ndarray,
     weights: np.ndarray,
-    nside: int,
+    nside: int | None,
     reality: bool,
     L_lower: int,
 ) -> np.ndarray:
@@ -642,7 +642,7 @@ def _compute_forward_sov(
     sampling: str,
     thetas: np.ndarray,
     weights: np.ndarray,
-    nside: int,
+    nside: int | None,
     reality: bool,
     L_lower: int,
 ) -> np.ndarray:
@@ -659,11 +659,11 @@ def _compute_forward_sov(
         thetas: Vector of sample positions in :math:`\theta` on the sphere.
         weights: Vector of quadrature weights on the sphere.
         nside: HEALPix Nside resolution parameter. Only required
-            if sampling="healpix". Defaults to None.
+            if sampling="healpix".
         reality: Whether the signal on the sphere is real. If so,
             conjugate symmetry is exploited to reduce computational costs.
         L_lower: Harmonic lower-bound. Transform will only be computed
-            for :math:`\texttt{L_lower} \leq \ell < \texttt{L}`. Defaults to 0.
+            for :math:`\texttt{L_lower} \leq \ell < \texttt{L}`.
 
     Returns:
         Spherical harmonic coefficients.
@@ -730,7 +730,7 @@ def _compute_forward_sov_fft(
     sampling: str,
     thetas: np.ndarray,
     weights: np.ndarray,
-    nside: int,
+    nside: int | None,
     reality: bool,
     L_lower: int,
 ) -> np.ndarray:
@@ -747,11 +747,11 @@ def _compute_forward_sov_fft(
         thetas: Vector of sample positions in :math:`\theta` on the sphere.
         weights: Vector of quadrature weights on the sphere.
         nside: HEALPix Nside resolution parameter. Only required
-            if sampling="healpix". Defaults to None.
+            if sampling="healpix".
         reality: Whether the signal on the sphere is real. If so,
             conjugate symmetry is exploited to reduce computational costs.
         L_lower: Harmonic lower-bound. Transform will only be computed
-            for :math:`\texttt{L_lower} \leq \ell < \texttt{L}`. Defaults to 0.
+            for :math:`\texttt{L_lower} \leq \ell < \texttt{L}`.
 
     Returns:
         Spherical harmonic coefficients.
@@ -838,7 +838,7 @@ def _compute_forward_sov_fft_vectorized(
     sampling: str,
     thetas: np.ndarray,
     weights: np.ndarray,
-    nside: int,
+    nside: int | None,
     reality: bool,
     L_lower: int,
 ) -> np.ndarray:
@@ -855,11 +855,11 @@ def _compute_forward_sov_fft_vectorized(
         thetas: Vector of sample positions in :math:`\theta` on the sphere.
         weights: Vector of quadrature weights on the sphere.
         nside: HEALPix Nside resolution parameter. Only required
-            if sampling="healpix". Defaults to None.
+            if sampling="healpix".
         reality: Whether the signal on the sphere is real. If so,
             conjugate symmetry is exploited to reduce computational costs.
         L_lower: Harmonic lower-bound. Transform will only be computed
-            for :math:`\texttt{L_lower} \leq \ell < \texttt{L}`. Defaults to 0.
+            for :math:`\texttt{L_lower} \leq \ell < \texttt{L}`.
 
     Returns:
         Spherical harmonic coefficients.

@@ -334,7 +334,7 @@ def generate_precomputes_wigner_jax(
     L: int,
     N: int,
     sampling: str = "mw",
-    nside: int = None,
+    nside: int | None = None,
     forward: bool = False,
     reality: bool = False,
     L_lower: int = 0,
