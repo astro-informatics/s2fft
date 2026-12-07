@@ -226,7 +226,9 @@ def is_equiangular_in_theta(sampling: str) -> bool:
     return sampling.lower() in ("mw", "mwss", "dh", "cc", "f2")
 
 
-def ftm_shape(L: int, sampling: str = "mw", nside: int | None = None) -> tuple[int, int]:
+def ftm_shape(
+    L: int, sampling: str = "mw", nside: int | None = None
+) -> tuple[int, int]:
     r"""
     Shape of intermediate array, before/after latitudinal step.
 
@@ -515,7 +517,9 @@ def ring_phase_shift_hp(
     return np.exp(sign * 1j * np.arange(m_start_ind, L) * phi_offset)
 
 
-def f_shape(L: int | None = None, sampling: str = "mw", nside: int | None = None) -> tuple[int]:
+def f_shape(
+    L: int | None = None, sampling: str = "mw", nside: int | None = None
+) -> tuple[int]:
     r"""
     Shape of spherical signal.
 

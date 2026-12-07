@@ -14,7 +14,7 @@ def inverse(
     L: int,
     spin: int = 0,
     sampling: str = "mw",
-    nside: int  | None = None,
+    nside: int | None = None,
     reality: bool = False,
     L_lower: int = 0,
 ) -> np.ndarray:
