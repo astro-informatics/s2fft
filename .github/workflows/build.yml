@@ -1,4 +1,4 @@
-# Adapted from example at 
+# Adapted from example at
 # https://github.com/pypa/cibuildwheel/blob/0319c431dedc020eb/examples/github-deploy.yml
 #
 # Original license:
@@ -45,6 +45,10 @@ jobs:
     # s2fft is pure Python: one wheel for every platform, and the sdist
     name: Build s2fft wheel and source distribution
     runs-on: ubuntu-latest
+    env:
+      # Set pipx home explicitly to runner temporary directory
+      # to avoid problems with permissions writing to cache
+      PIPX_HOME: ${{ runner.temp }}/pipx
     steps:
       - uses: actions/checkout@v7.0.1
         with:
