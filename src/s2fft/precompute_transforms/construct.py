@@ -61,7 +61,6 @@ def spin_spherical_kernel(
         nside: HEALPix Nside resolution parameter. Only required
             if sampling="healpix".
         forward: Whether to provide forward or inverse shift.
-            Defaults to False.
         recursion: Recursion to adopt. Supported recursion schemes include
             {"auto", "price-mcewen", "risbo"}. Defaults to "auto" which will detect the
             most appropriate recursion given the parameter configuration.
@@ -190,7 +189,6 @@ def spin_spherical_kernel_jax(
         nside: HEALPix Nside resolution parameter. Only required
             if sampling="healpix".
         forward: Whether to provide forward or inverse shift.
-            Defaults to False.
         recursion: Recursion to adopt. Supported recursion schemes include
             {"auto", "price-mcewen", "risbo"}. Defaults to "auto" which will detect the
             most appropriate recursion given the parameter configuration.
