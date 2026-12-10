@@ -54,7 +54,7 @@ jobs:
     env:
       # Set pipx home explicitly to runner temporary directory
       # to avoid problems with permissions writing to cache
-      PIPX_HOME: ${{ runner.temp }}/pipx
+      PIPX_HOME: $RUNNER_TEMP/pipx
     permissions:
       contents: read
     steps:
