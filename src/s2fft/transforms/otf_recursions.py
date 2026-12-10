@@ -327,7 +327,7 @@ def forward_latitudinal_step_jax(
         L: Harmonic band-limit.
         spin: Harmonic spin.
         nside: HEALPix Nside resolution parameter. Only required
-            if sampling="healpix". Defaults to None.
+            if sampling="healpix".
         sampling: Sampling scheme. Supported sampling schemes include
             {"mw", "mwss", "dh", "gl", "healpix", "cc", "f2"}.
         reality: Whether the signal on the sphere is real. If so,
