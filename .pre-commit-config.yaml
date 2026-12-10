@@ -11,3 +11,8 @@ repos:
         files: '\.(c|cc|cpp|h|hpp|cxx|hh|cu|cuh)$'
         exclude: '^third_party/|/pybind11/'
         name: clang-format
+  - repo: https://github.com/zizmorcore/zizmor-pre-commit
+    rev: v1.33.1
+    hooks:
+      - id: zizmor
+        args: [--no-progress, --pedantic]
