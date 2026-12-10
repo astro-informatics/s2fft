@@ -257,6 +257,7 @@ For further details on usage see the associated [notebooks](https://astro-inform
 ## Benchmarks ⏱️
 
 A suite of benchmark functions for both the on-the-fly and precompute versions of the spherical harmonic and Wigner transforms are available in the `benchmarks` directory, along with utilities for running the benchmarks and plotting the results.
+Details of the benchmarking scripts and how they can be called can be found in the [benchmarking README](benchmarks/README.md).
 
 ## Contributors ✨
 
