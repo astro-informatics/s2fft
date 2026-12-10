@@ -356,7 +356,7 @@ def _compute_inverse_sov(
         reality: Whether the signal on the sphere is real. If so,
             conjugate symmetry is exploited to reduce computational costs.
         L_lower: Harmonic lower-bound. Transform will only be computed
-            for :math:`\texttt{L\_lower} \leq \ell < \texttt{L}`. Defaults to 0.
+            for :math:`\texttt{L\_lower} \leq \ell < \texttt{L}`.
 
     Returns:
         Signal on the sphere.
@@ -423,7 +423,7 @@ def _compute_inverse_sov_fft(
         reality: Whether the signal on the sphere is real. If so,
             conjugate symmetry is exploited to reduce computational costs.
         L_lower: Harmonic lower-bound. Transform will only be computed
-            for :math:`\texttt{L\_lower} \leq \ell < \texttt{L}`. Defaults to 0.
+            for :math:`\texttt{L\_lower} \leq \ell < \texttt{L}`.
 
     Returns:
         Signal on the sphere.
@@ -505,11 +505,11 @@ def _compute_inverse_sov_fft_vectorized(
             {"mw", "mwss", "dh", "gl", "healpix", "cc", "f2"}.
         thetas: Vector of sample positions in :math:`\theta` on the sphere.
         nside: HEALPix Nside resolution parameter. Only required
-            if sampling="healpix". Defaults to None.
+            if sampling="healpix".
         reality: Whether the signal on the sphere is real. If so,
             conjugate symmetry is exploited to reduce computational costs.
         L_lower: Harmonic lower-bound. Transform will only be computed
-            for :math:`\texttt{L\_lower} \leq \ell < \texttt{L}`. Defaults to 0.
+            for :math:`\texttt{L\_lower} \leq \ell < \texttt{L}`.
 
     Returns:
         Signal on the sphere.
@@ -575,11 +575,11 @@ def _compute_forward_direct(
         thetas: Vector of sample positions in :math:`\theta` on the sphere.
         weights: Vector of quadrature weights on the sphere.
         nside: HEALPix Nside resolution parameter. Only required
-            if sampling="healpix". Defaults to None.
+            if sampling="healpix".
         reality: Whether the signal on the sphere is real. If so,
             conjugate symmetry is exploited to reduce computational costs.
         L_lower: Harmonic lower-bound. Transform will only be computed
-            for :math:`\texttt{L\_lower} \leq \ell < \texttt{L}`. Defaults to 0.
+            for :math:`\texttt{L\_lower} \leq \ell < \texttt{L}`.
 
     Returns:
         Spherical harmonic coefficients.

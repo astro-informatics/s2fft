@@ -42,7 +42,8 @@ def inverse(
     Args:
         flm: Spherical harmonic coefficients.
         L: Harmonic band-limit.
-        spin: Harmonic spin.
+        spin: Harmonic spin. Ignored when :code:`method == "jax_healpy"`, which
+            only computes scalar (spin 0) transforms.
         nside: HEALPix Nside resolution parameter. Only required
             if sampling="healpix".
         sampling: Sampling scheme. Supported sampling schemes include
@@ -51,6 +52,8 @@ def inverse(
             "jax_ssht", "jax_healpy"}.
         reality: Whether the signal on the sphere is real. If so,
             conjugate symmetry is exploited to reduce computational costs.
+            Ignored when :code:`method == "jax_healpy"`, as healpy only
+            transforms real signals, so the signal is always treated as real.
         precomps: Deprecated and ignored, and passing it warns: the recursions
             evaluate their starting values and coefficients on the fly, so
             arrays passed here have no effect, and gradients with respect to
@@ -333,15 +336,18 @@ def forward(
     Args:
         f: Signal on the sphere.
         L: Harmonic band-limit.
-        spin: Harmonic spin.
+        spin: Harmonic spin. Ignored when :code:`method == "jax_healpy"`,
+            which only computes scalar (spin 0) transforms.
         nside: HEALPix Nside resolution parameter. Only required
             if sampling="healpix".
         sampling: Sampling scheme. Supported sampling schemes include
             {"mw", "mwss", "dh", "gl", "healpix", "cc", "f2"}.
         method: Execution mode in {"numpy", "jax", "jax_cuda",
-            jax_ssht", "jax_healpy"}.
+            "jax_ssht", "jax_healpy"}.
         reality: Whether the signal on the sphere is real. If so,
             conjugate symmetry is exploited to reduce computational costs.
+            Ignored when :code:`method == "jax_healpy"`, as healpy only
+            transforms real signals, so the signal is always treated as real.
         precomps: Deprecated and ignored, and passing it warns: the recursions
             evaluate their starting values and coefficients on the fly, so arrays
             passed here have no effect, and gradients with respect to them are

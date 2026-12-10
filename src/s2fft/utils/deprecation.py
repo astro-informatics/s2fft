@@ -14,11 +14,11 @@ def warn_precomps_deprecated(function: str | None = None, stacklevel: int = 2) -
 
     Args:
         function (str, optional): Name of the deprecated function that generates the
-            coefficients, or None for a ``precomps`` argument. Defaults to None.
+            coefficients, or None for a ``precomps`` argument.
 
         stacklevel (int, optional): As for :func:`warnings.warn`, counted from the
             caller of this function: the default 2 points the warning at the code that
-            called it. Defaults to 2.
+            called it.
 
     """
     subject = (
@@ -45,7 +45,7 @@ def warn_spmd_deprecated(stacklevel: int = 2) -> None:
     Args:
         stacklevel (int, optional): As for :func:`warnings.warn`, counted from the
             caller of this function: the default 2 points the warning at the code that
-            called it. Defaults to 2.
+            called it.
 
     """
     warnings.warn(

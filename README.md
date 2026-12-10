@@ -257,6 +257,7 @@ For further details on usage see the associated [notebooks](https://astro-inform
 ## Benchmarks ⏱️
 
 A suite of benchmark functions for both the on-the-fly and precompute versions of the spherical harmonic and Wigner transforms are available in the `benchmarks` directory, along with utilities for running the benchmarks and plotting the results.
+Details of the benchmarking scripts and how they can be called can be found in the [benchmarking README](benchmarks/README.md).
 
 ## Contributors ✨
 
@@ -291,6 +292,7 @@ key](https://allcontributors.org/en/reference/emoji-key/)):
       <td align="center" valign="top" width="14.28%"><a href="http://www.slosar.com/aslosar"><img src="https://avatars.githubusercontent.com/u/1197186?v=4&size=100" width="100px" height="100px" alt="Anže Slosar"/><br /><sub><b>Anže Slosar</b></sub></a><br /><a href="https://github.com/astro-informatics/s2fft/issues?q=author%3Aslosar" title="Bug reports">🐛</a> <a href="https://github.com/astro-informatics/s2fft/commits?author=slosar" title="Code">💻</a> <a href="https://github.com/astro-informatics/s2fft/commits?author=slosar" title="Tests">⚠️</a></td>
       <td align="center" valign="top" width="14.28%"><a href="https://paddyroddy.github.io"><img src="https://avatars.githubusercontent.com/u/15052188?v=4&size=100" width="100px" height="100px" alt="Patrick Roddy"/><br /><sub><b>Patrick Roddy</b></sub></a><br /><a href="https://github.com/astro-informatics/s2fft/issues?q=author%3Apaddyroddy" title="Bug reports">🐛</a></td>
       <td align="center" valign="top" width="14.28%"><a href="https://www.markstudios.com"><img src="https://avatars.githubusercontent.com/u/24554186?v=4&size=100" width="100px" height="100px" alt="Mark Santos"/><br /><sub><b>Mark Santos</b></sub></a><br /><a href="https://github.com/astro-informatics/s2fft/commits?author=markksantos" title="Documentation">📖</a></td>
+      <td align="center" valign="top" width="14.28%"><a href="http://fahim.bd"><img src="https://avatars.githubusercontent.com/u/204097607?v=4&size=100" width="100px" height="100px" alt="Muhtasim Munif Fahim"/><br /><sub><b>Muhtasim Munif Fahim</b></sub></a><br /><a href="https://github.com/astro-informatics/s2fft/commits?author=Muhtasim-Munif-Fahim" title="Documentation">📖</a></td>
     </tr>
   </tbody>
 </table>

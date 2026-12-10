@@ -2,12 +2,14 @@
 
 import numpy as np
 from benchmarking import (
+    HELP,
     BenchmarkSetup,
     benchmark,
     parse_args_collect_and_run_benchmarks,
 )
 
-import s2fft
+if not HELP:
+    import s2fft
 
 L_VALUES = [8, 16, 32, 64, 128, 256]
 L_LOWER_VALUES = [0]

@@ -176,7 +176,7 @@ def elmn2ind(el: int, m: int, n: int, L: int, N: int) -> int:
         m: Harmonic order :math:`m`.
         n: Directional order :math:`n`.
         L: Harmonic band-limit.
-        N: Directional band-limit. Defaults to 1.
+        N: Directional band-limit.
 
     Returns:
         Corresponding 1D index in Wigner space.
