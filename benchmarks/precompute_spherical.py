@@ -1,17 +1,20 @@
 """Benchmarks for precompute spherical transforms."""
 
-import jax
-import numpy as np
 from benchmarking import (
+    HELP,
     BenchmarkSetup,
     benchmark,
     parse_args_collect_and_run_benchmarks,
     skip,
 )
 
-import s2fft
-import s2fft.precompute_transforms
-from s2fft.utils import torch_wrapper
+if not HELP:
+    import jax
+    import numpy as np
+
+    import s2fft
+    import s2fft.precompute_transforms
+    from s2fft.utils import torch_wrapper
 
 L_VALUES = [8, 16, 32, 64, 128, 256]
 SPIN_VALUES = [0]

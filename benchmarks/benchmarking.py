@@ -80,6 +80,7 @@ import datetime
 import inspect
 import json
 import platform
+import sys
 import timeit
 import tracemalloc
 from ast import literal_eval
@@ -91,8 +92,10 @@ from pathlib import Path
 from types import ModuleType
 from typing import Any, NamedTuple
 
-import jax
-import numpy as np
+HELP = "--help" in sys.argv or "-h" in sys.argv
+if not HELP:
+    import jax
+    import numpy as np
 
 
 class SkipBenchmarkException(Exception):
