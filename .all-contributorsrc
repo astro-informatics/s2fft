@@ -161,7 +161,10 @@
       "avatar_url": "https://avatars.githubusercontent.com/u/9850599?v=4",
       "profile": "https://mscroggs.co.uk",
       "contributions": [
-        "review"
+        "review",
+        "security",
+        "infra",
+        "doc"
       ]
     },
     {
@@ -182,6 +185,15 @@
       "profile": "https://paddyroddy.github.io",
       "contributions": [
         "bug"
+      ]
+    },
+    {
+      "login": "markksantos",
+      "name": "Mark Santos",
+      "avatar_url": "https://avatars.githubusercontent.com/u/24554186?v=4",
+      "profile": "https://www.markstudios.com",
+      "contributions": [
+        "doc"
       ]
     }
   ],

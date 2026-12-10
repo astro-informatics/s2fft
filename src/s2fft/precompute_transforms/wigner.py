@@ -139,15 +139,15 @@ def inverse_transform_jax(
     :math:`SO(3)`.
 
     Args:
-        flmn (jnp.ndarray): Wigner coefficients with shape :math:`[2N-1, L, 2L-1]`.
-        kernel (jnp.ndarray): Wigner-d kernel.
-        L (int): Harmonic band-limit.
-        N (int): Directional band-limit.
-        sampling (str): Sampling scheme. Supported sampling schemes include
+        flmn: Wigner coefficients with shape :math:`[2N-1, L, 2L-1]`.
+        kernel: Wigner-d kernel.
+        L: Harmonic band-limit.
+        N: Directional band-limit.
+        sampling: Sampling scheme. Supported sampling schemes include
             {"mw", "mwss", "dh", "gl", "healpix"}.
-        reality (bool, optional): Whether the signal on the sphere is real. If so,
+        reality: Whether the signal on the sphere is real. If so,
             conjugate symmetry is exploited to reduce computational costs.
-        nside (int): HEALPix Nside resolution parameter. Only required
+        nside: HEALPix Nside resolution parameter. Only required
             if sampling="healpix".
 
     Returns:
