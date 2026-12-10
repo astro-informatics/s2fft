@@ -70,6 +70,18 @@ We denote by :math:`L` the band-limit of the signals we are considering.
       - Yes
       - No
       - Yes
+    * - :ref:`octahedral`
+      - ``"octahedral"``
+      - :math:`4N(N+9)`
+      - No
+      - No
+      - No
+    * - :ref:`reduced-gaussian`
+      - ``"reduced_gaussian"``
+      - Tabulated, 542,080 for N320
+      - No
+      - No
+      - No
 
 Specifying sampling schemes in ``S2FFT``
 ----------------------------------------
@@ -276,6 +288,46 @@ and since the poles are not sample points,
 the same number of independent degrees of freedom to represent the signal.
 
 For further information see `Hotte and Ujiie (2018) <https://doi.org/10.1002%2Fqj.3282>`_.
+
+.. _octahedral:
+
+Octahedral reduced Gaussian (O\ :math:`N`)
+------------------------------------------
+
+The octahedral grid O\ :math:`N` of ECMWF has :math:`2N` rings at the Gauss-Legendre colatitudes, where :math:`N` (``n_gauss``) is the number of rings between a pole and the equator.
+Ring :math:`i = 1, \dots, N`, counted from the nearest pole, holds :math:`4i + 16` equally spaced samples, from 20 next to the pole to :math:`4N + 16` at the equator, so the grid has :math:`4N(N+9)` samples in total.
+Malardel et al. (2016) designed the grid by mapping each hemisphere onto four faces of an octahedron, with one more sample per face on each ring towards the equator.
+
+Sample positions are defined by
+
+.. math::
+
+  \theta_t &= \arccos \mu_t, &\quad t\in\lbrace 0,1,...,2N-1 \rbrace, \\
+  \varphi_{t,p} &= \frac{2\pi p}{n_{\varphi,t}}, &\quad p\in\lbrace 0,1,...,n_{\varphi,t}-1 \rbrace,
+
+where the :math:`\mu_t` are the roots of the Legendre polynomial of order :math:`2N` and :math:`n_{\varphi,t}` is the number of samples on ring :math:`t`, given by :func:`~s2fft.sampling.s2_samples.nphi_reduced_gaussian`.
+The signal is stored as a one-dimensional array of the rings, from north to south.
+
+On ring :math:`t` the transforms keep the orders :math:`|m| \leq m_{\max,t}` of :func:`~s2fft.sampling.s2_samples.m_max_reduced_gaussian`, the linear, quadratic or cubic cut-off of ECMWF's ectrans.
+The transforms are exact when every ring keeps the orders up to :math:`L-1` and :math:`2N \geq L`.
+The polar rings hold 20 samples, so this condition requires :math:`L \leq 10`.
+ECMWF pairs the grid O1280 with the cubic truncation TCo1279, that is :math:`L = N`.
+
+For further information see `Malardel et al. (2016) <https://doi.org/10.21957/zwdu9u5i>`_.
+
+.. _reduced-gaussian:
+
+Classic reduced Gaussian (N\ :math:`N`)
+---------------------------------------
+
+The classic reduced Gaussian grids of ECMWF, N16 to N1280, have the same :math:`2N` Gauss-Legendre rings as the :ref:`octahedral grid <octahedral>`.
+ECMWF reduces the number of samples on each ring towards the poles to keep the distance between neighbouring samples approximately constant (Hortal & Simmons, 1991).
+``S2FFT`` takes the ring lengths of the 19 grids from ECMWF's Atlas library, in ``s2fft/sampling/reduced_gaussian_tables.py``: products of 2, 3 and 5, from 18 or 20 samples next to the pole to :math:`4N` at the equator.
+Each grid is the linear grid of the truncation :math:`T = 2N - 1`, from TL31 for N16 to TL2559 for N1280, and N320 holds 542,080 samples.
+The sample positions follow the equations of the :ref:`octahedral grid <octahedral>` with these ring lengths, and the transforms keep the same cut-off.
+The exactness condition requires :math:`L \leq 9` on N80 to N1280, whose polar rings hold 18 samples, and :math:`L \leq 10` on N16 to N64.
+
+For further information see `Hortal & Simmons (1991) <https://doi.org/10.1175/1520-0493(1991)119%3C1057:UORGGI%3E2.0.CO;2>`_ and `Malardel et al. (2016) <https://doi.org/10.21957/zwdu9u5i>`_.
 
 .. rubric:: Footnotes
 

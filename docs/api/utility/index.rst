@@ -38,7 +38,18 @@ Utility Functions
      - Extends lower frequency Fourier coefficients onto higher frequency coefficients (JAX).
    * - :func:`~s2fft.utils.healpix_ffts.spectral_periodic_extension_torch`
      - Extends lower frequency Fourier coefficients onto higher frequency coefficients (Torch).
-   
+
+
+.. list-table:: Reduced Gaussian fast Fourier transform functions
+   :widths: 25 25
+   :header-rows: 1
+
+   * - Function Name
+     - Description
+   * - :func:`~s2fft.utils.reduced_gaussian_ffts.reduced_gaussian_fft_jax`
+     - Computes the Forward Fast Fourier Transform of every ring of a reduced Gaussian grid (JAX).
+   * - :func:`~s2fft.utils.reduced_gaussian_ffts.reduced_gaussian_ifft_jax`
+     - Computes the Inverse Fast Fourier Transform of every ring of a reduced Gaussian grid (JAX).
 
 .. list-table:: Quadrature functions.
    :widths: 25 25
@@ -52,6 +63,8 @@ Utility Functions
      - Compute quadrature weights for :math:`\theta` and :math:`\phi` integration for various sampling schemes.
    * - :func:`~s2fft.utils.quadrature.quad_weights_hp`
      - Compute HEALPix quadrature weights for :math:`\theta` and :math:`\phi` integration.
+   * - :func:`~s2fft.utils.quadrature.quad_weights_reduced_gaussian`
+     - Compute reduced Gaussian quadrature weights for :math:`\theta` and :math:`\phi` integration.
    * - :func:`~s2fft.utils.quadrature.quad_weights_dh`
      - Compute DH quadrature weights for :math:`\theta` and :math:`\phi` integration.
    * - :func:`~s2fft.utils.quadrature.quad_weights_mw`
@@ -139,6 +152,7 @@ Utility Functions
    quadrature_jax
    quadrature_torch
    healpix_ffts
+   reduced_gaussian_ffts
    utils
    rotation
    
