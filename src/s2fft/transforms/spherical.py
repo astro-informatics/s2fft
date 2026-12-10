@@ -251,10 +251,18 @@ def inverse_jax(
     function is theoretically :math:`\mathcal{O}(L^2)`. This is a JAX implementation of
     :func:`~inverse_numpy`.
 
-    On the reduced Gaussian grids ("octahedral", "reduced_gaussian") ring :math:`t`
-    takes only the orders :math:`|m| \leq` `m_max[t]` of
-    :func:`~s2fft.sampling.s2_samples.m_max_reduced_gaussian`, as ECMWF's ectrans does,
-    so the transform is exact only where `m_max[t]` = L - 1 on every ring.
+    Warning:
+        On the reduced Gaussian grids ("octahedral", "reduced_gaussian") ring :math:`t`
+        takes only the orders :math:`|m| \leq` `m_max[t]` of
+        :func:`~s2fft.sampling.s2_samples.m_max_reduced_gaussian`, as ECMWF's ectrans
+        does, so the transform is exact only where `m_max[t]` = L - 1 on every ring.
+
+    Note:
+        On the two-core CPUs of the GitHub workflow runners, the concurrent ring FFTs
+        of the reduced Gaussian grids can occupy every thread of XLA's CPU thread pool
+        and deadlock, as in the Wigner transform on N320. Setting the environment
+        variable ``XLA_FLAGS=--xla_cpu_multi_thread_eigen=false`` before starting Python
+        avoids the deadlock.
 
     Args:
         flm (jnp.ndarray): Spherical harmonic coefficients.
@@ -684,11 +692,19 @@ def forward_jax(
     function is theoretically :math:`\mathcal{O}(L^2)`. This is a JAX implementation of
     :func:`~forward_numpy`.
 
-    On the reduced Gaussian grids ("octahedral", "reduced_gaussian") ring :math:`t`
-    gives only the orders :math:`|m| \leq` `m_max[t]` of
-    :func:`~s2fft.sampling.s2_samples.m_max_reduced_gaussian`, as ECMWF's ectrans does,
-    so the transform is exact only where `m_max[t]` = L - 1 on every ring and
-    :math:`2N \geq L`.
+    Warning:
+        On the reduced Gaussian grids ("octahedral", "reduced_gaussian") ring :math:`t`
+        gives only the orders :math:`|m| \leq` `m_max[t]` of
+        :func:`~s2fft.sampling.s2_samples.m_max_reduced_gaussian`, as ECMWF's ectrans
+        does, so the transform is exact only where `m_max[t]` = L - 1 on every ring and
+        :math:`2N \geq L`.
+
+    Note:
+        On the two-core CPUs of the GitHub workflow runners, the concurrent ring FFTs
+        of the reduced Gaussian grids can occupy every thread of XLA's CPU thread pool
+        and deadlock, as in the Wigner transform on N320. Setting the environment
+        variable ``XLA_FLAGS=--xla_cpu_multi_thread_eigen=false`` before starting Python
+        avoids the deadlock.
 
     Args:
         f (jnp.ndarray): Signal on the sphere
