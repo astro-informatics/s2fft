@@ -1,9 +1,10 @@
 """Benchmarks for precompute Wigner-d transforms."""
 
 from benchmarking import (
+    HELP,
     BenchmarkSetup,
     benchmark,
-    parse_args_collect_and_run_benchmarks, HELP,
+    parse_args_collect_and_run_benchmarks,
 )
 
 if not HELP:

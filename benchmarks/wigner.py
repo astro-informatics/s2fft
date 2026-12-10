@@ -1,10 +1,10 @@
 """Benchmarks for on-the-fly Wigner-d transforms."""
 
 from benchmarking import (
+    HELP,
     BenchmarkSetup,
     benchmark,
     parse_args_collect_and_run_benchmarks,
-    HELP,
 )
 
 if not HELP:

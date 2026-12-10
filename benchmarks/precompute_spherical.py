@@ -1,11 +1,11 @@
 """Benchmarks for precompute spherical transforms."""
 
 from benchmarking import (
+    HELP,
     BenchmarkSetup,
     benchmark,
     parse_args_collect_and_run_benchmarks,
     skip,
-    HELP,
 )
 
 if not HELP:
