@@ -57,7 +57,7 @@ def inverse_latitudinal_step(
             cost of :math:`\mathcal{O}(n_{\theta} L)`. It will be removed in a
             future release.
         L_lower: Harmonic lower-bound. Transform will only be computed
-            for :math:`\texttt{L_lower} \leq \ell < \texttt{L}`.
+            for :math:`\texttt{L\_lower} \leq \ell < \texttt{L}`.
 
     Returns:
         Coefficients ftm with indexing :math:`[\theta, m]`.
@@ -132,7 +132,7 @@ def inverse_latitudinal_step_jax(
         spmd: Deprecated and ignored, and passing True warns: the transform
             runs on one device. It will be removed in a future release.
         L_lower: Harmonic lower-bound. Transform will only be computed
-            for :math:`\texttt{L_lower} \leq \ell < \texttt{L}`.
+            for :math:`\texttt{L\_lower} \leq \ell < \texttt{L}`.
 
     Returns:
         Coefficients ftm with indexing :math:`[\theta, m]`.
@@ -263,7 +263,7 @@ def forward_latitudinal_step(
             cost of :math:`\mathcal{O}(n_{\theta} L)`. It will be removed in
             a future release.
         L_lower: Harmonic lower-bound. Transform will only be computed
-            for :math:`\texttt{L_lower} \leq \ell < \texttt{L}`.
+            for :math:`\texttt{L\_lower} \leq \ell < \texttt{L}`.
 
     Returns:
         Spherical harmonic coefficients.
@@ -340,7 +340,7 @@ def forward_latitudinal_step_jax(
         spmd: Deprecated and ignored, and passing True warns: the transform
             runs on one device. It will be removed in a future release.
         L_lower: Harmonic lower-bound. Transform will only be computed
-            for :math:`\texttt{L_lower} \leq \ell < \texttt{L}`.
+            for :math:`\texttt{L\_lower} \leq \ell < \texttt{L}`.
 
     Returns:
         Spherical harmonic coefficients.

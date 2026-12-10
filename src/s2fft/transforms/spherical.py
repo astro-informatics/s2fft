@@ -58,7 +58,7 @@ def inverse(
         spmd: Deprecated and ignored, and passing True warns: the transform
            runs on one device. It will be removed in a future release.
         L_lower: Harmonic lower-bound. Transform will only be computed
-            for :math:`\texttt{L_lower} \leq \ell < \texttt{L}`.
+            for :math:`\texttt{L\_lower} \leq \ell < \texttt{L}`.
         _ssht_backend: Whether to default to SSHT core
             (set to 0) recursions or pick up ducc0 (set to 1) accelerated experimental
             backend. Experimental, use with caution.
@@ -128,7 +128,7 @@ def inverse_numpy(
             arrays passed here have no effect, and gradients with respect to
             them are zero. It will be removed in a future release.
         L_lower: Harmonic lower-bound. Transform will only be computed
-            for :math:`\texttt{L_lower} \leq \ell < \texttt{L}`.
+            for :math:`\texttt{L\_lower} \leq \ell < \texttt{L}`.
 
     Returns:
         Signal on the sphere.
@@ -229,7 +229,7 @@ def inverse_jax(
         spmd: Deprecated and ignored, and passing True warns: the transform
             runs on one device. It will be removed in a future release.
         L_lower: Harmonic lower-bound. Transform will only be computed
-            for :math:`\texttt{L_lower} \leq \ell < \texttt{L}`.
+            for :math:`\texttt{L\_lower} \leq \ell < \texttt{L}`.
         use_healpix_custom_primitive: Whether to use a custom CUDA
             primitive for computing HEALPix fast Fourier transform when `sampling =
             "healpix"` and running on a CUDA compatible GPU device. Using a custom
@@ -349,7 +349,7 @@ def forward(
         spmd: Deprecated and ignored, and passing True warns: the transform
             runs on one device. It will be removed in a future release.
         L_lower: Harmonic lower-bound. Transform will only be computed
-            for :math:`\texttt{L_lower} \leq \ell < \texttt{L}`.
+            for :math:`\texttt{L\_lower} \leq \ell < \texttt{L}`.
         iter: Number of iterative refinement iterations to use to
             improve accuracy of forward transform (as an inverse of inverse transform).
             Primarily of use with HEALPix sampling for which there is not a sampling
@@ -440,7 +440,7 @@ def forward_numpy(
             arrays passed here have no effect, and gradients with respect
             to them are zero. It will be removed in a future release.
         L_lower: Harmonic lower-bound. Transform will only be computed
-            for :math:`\texttt{L_lower} \leq \ell < \texttt{L}`.
+            for :math:`\texttt{L\_lower} \leq \ell < \texttt{L}`.
 
     Returns:
         Spherical harmonic coefficients
@@ -573,7 +573,7 @@ def forward_jax(
         spmd: Deprecated and ignored, and passing True warns: the transform
             runs on one device. It will be removed in a future release.
         L_lower: Harmonic lower-bound. Transform will only be computed
-            for :math:`\texttt{L_lower} \leq \ell < \texttt{L}`.
+            for :math:`\texttt{L\_lower} \leq \ell < \texttt{L}`.
         use_healpix_custom_primitive: Whether to use a custom CUDA
             primitive for computing HEALPix fast Fourier transform when `sampling =
             "healpix"` and running on a CUDA compatible GPU device. Using a custom
