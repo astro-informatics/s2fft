@@ -92,7 +92,7 @@ from pathlib import Path
 from types import ModuleType
 from typing import Any, NamedTuple
 
-HELP = "--help" in sys.argv
+HELP = "--help" in sys.argv or "-h" in sys.argv
 if not HELP:
     import jax
     import numpy as np
