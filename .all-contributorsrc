@@ -163,7 +163,8 @@
       "contributions": [
         "review",
         "security",
-        "infra"
+        "infra",
+        "doc"
       ]
     },
     {

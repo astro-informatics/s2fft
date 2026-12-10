@@ -35,16 +35,13 @@ def compute_slice(beta: float, el: int, L: int, mm: int) -> jnp.ndarray:
     requires :math:`\sim 2(L + |m^\prime|)` operations.
 
     Args:
-        beta (float): Polar angle in radians.
-
-        el (int): Harmonic degree of Wigner-d matrix.
-
-        L (int): Harmonic band-limit.
-
-        mm (int): Harmonic order at which to slice the matrix.
+        beta: Polar angle in radians.
+        el: Harmonic degree of Wigner-d matrix.
+        L: Harmonic band-limit.
+        mm: Harmonic order at which to slice the matrix.
 
     Returns:
-        jnp.ndarray: Wigner-d matrix mm slice of dimension [2L-1].
+        Wigner-d matrix mm slice of dimension [2L-1].
 
     """
     beta = jnp.reshape(jnp.asarray(beta, dtype=jnp.float64), (1,))
@@ -75,7 +72,7 @@ def compute_slice(beta: float, el: int, L: int, mm: int) -> jnp.ndarray:
 
 
 @partial(jit, static_argnums=(2, 3))
-def reindex(dl, el, L, mm) -> jnp.ndarray:
+def reindex(dl: jnp.ndarray, el: int, L: int, mm: int) -> jnp.ndarray:
     r"""
     Reorders indexing of Wigner-d matrix.
 
@@ -89,16 +86,13 @@ def reindex(dl, el, L, mm) -> jnp.ndarray:
     can operate with static length.
 
     Args:
-        dl (np.ndarray): Wigner-d matrix to populate (shape: 2L-1).
-
-        el (int): Harmonic degree of Wigner-d matrix.
-
-        L (int): Harmonic band-limit.
-
-        mm (int): Harmonic order at which to slice the matrix.
+        dl: Wigner-d matrix to populate (shape: 2L-1).
+        el: Harmonic degree of Wigner-d matrix.
+        L: Harmonic band-limit.
+        mm: Harmonic order at which to slice the matrix.
 
     Returns:
-        jnp.ndarray: Wigner-d matrix slice of dimension [2L-1].
+        Wigner-d matrix slice of dimension [2L-1].
 
     """
     dl = dl.at[: L - 1].set(jnp.roll(dl, L - el - 1)[: L - 1])
