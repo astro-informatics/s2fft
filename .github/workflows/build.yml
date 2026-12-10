@@ -40,6 +40,12 @@ on:
     types:
       - published
 
+permissions: {}
+
+concurrency:
+  group: build-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
 jobs:
   build_pure:
     # s2fft is pure Python: one wheel for every platform, and the sdist
@@ -49,12 +55,15 @@ jobs:
       # Set pipx home explicitly to runner temporary directory
       # to avoid problems with permissions writing to cache
       PIPX_HOME: ${{ runner.temp }}/pipx
+    permissions:
+      contents: read
     steps:
-      - uses: actions/checkout@v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           fetch-tags: true
-      - uses: actions/setup-python@v7
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.x"
       - name: Install pipx
@@ -63,7 +72,7 @@ jobs:
         run: pipx run build --outdir dist
       - name: Check the wheel is pure Python
         run: ls dist && ls dist/*-py3-none-any.whl
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: dist-s2fft
           path: dist/*
@@ -77,6 +86,8 @@ jobs:
     # jax-cuda12-plugin and jax-cuda13-plugin.
     name: Build s2fft-cuda${{ matrix.cuda-major }}-plugin wheels (${{ matrix.platform.arch }})
     runs-on: ${{ matrix.platform.runner }}
+    permissions:
+      contents: read
     strategy:
       fail-fast: false
       matrix:
@@ -96,12 +107,13 @@ jobs:
             cufft-soname: libcufft.so.12
             architectures: "75-real;80-real;86-real;89-real;90-real;100-real;110-real;120-real;120-virtual"
     steps:
-      - uses: actions/checkout@v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           fetch-tags: true
+          persist-credentials: false
       - name: Build wheels
-        uses: pypa/cibuildwheel@v4.3.5
+        uses: pypa/cibuildwheel@f9b966cfadf4109556cadc5bb39ddb72d0ce664e # v4.3.5
         with:
           package-dir: plugins/s2fft-cuda/cuda${{ matrix.cuda-major }}
           output-dir: wheelhouse
@@ -131,22 +143,25 @@ jobs:
             unzip -o -q "$wheel" -d check
           done
           readelf -d check/s2fft_cuda*_plugin/_s2fft*.so | grep -E 'NEEDED|RUNPATH'
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: dist-cuda${{ matrix.cuda-major }}-plugin-${{ matrix.platform.arch }}
           path: wheelhouse/*.whl
 
   upload_test_pypi:
+    name: Make release on test PyPI
     needs: [build_pure, build_cuda_plugins]
     runs-on: ubuntu-latest
     environment: test-pypi
     permissions:
-      id-token: write
+      contents: read
+      id-token: write  # required for pushing to PyPI
     if: |
       (github.event_name == 'release' && github.event.action == 'published') ||
       (github.event_name == 'push' && github.ref == 'refs/heads/main')
+
     steps:
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           # Unpack all artifacts (s2fft wheel and sdist, plugin wheels) into dist/
           # pypa/gh-action-pypi-publish action uploads contents of dist/ unconditionally
@@ -156,22 +171,24 @@ jobs:
         # Try publishing to Test PyPI first - if there are issues this should
         # cause job to fail before attempting to publish on PyPI itself
       - name: Publish package distributions to Test PyPI
-        uses: pypa/gh-action-pypi-publish@release/v1
+        uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
         with:
           repository-url: https://test.pypi.org/legacy/
 
   upload_pypi:
+    name: Make release on PyPI
     needs: [build_pure, build_cuda_plugins, upload_test_pypi]
     runs-on: ubuntu-latest
     environment: pypi
     permissions:
-      id-token: write
+      contents: read
+      id-token: write  # required for pushing to PyPI
     if: github.event_name == 'release' && github.event.action == 'published'
     steps:
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: dist-*
           path: dist
           merge-multiple: true
       - name: Publish package distributions to PyPI
-        uses: pypa/gh-action-pypi-publish@release/v1
+        uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
