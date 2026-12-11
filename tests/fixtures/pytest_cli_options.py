@@ -18,7 +18,7 @@ def pytest_addoption(parser):
     parser.addoption(
         "--cache-directory",
         type=Path,
-        default=Path(__file__).parent / "cached-test-data",
+        default=Path(__file__).parent.parent / "cached-test-data",
         help="Path to access / store cached test data from / to.",
     )
     parser.addoption(
