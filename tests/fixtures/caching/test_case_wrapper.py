@@ -2,7 +2,7 @@ import inspect
 from collections.abc import Callable, Mapping
 from functools import wraps
 from pathlib import Path
-from typing import Any, ParamSpec, TypeAlias
+from typing import Any, NamedTuple, ParamSpec, TypeAlias
 
 import numpy as np
 import pytest
@@ -57,7 +57,7 @@ def cached_test_case_wrapper(
     use_cache: bool,
     update_cache: bool,
     seed: int,
-    _TEST_DATA_FORMATS: dict[str, TestData],
+    get_test_data_format: Callable[[str], NamedTuple],
 ) -> Callable[[Callable[P, TestData], str], Callable[P, TestData]]:
     """Fixture (decorator) for loading/writing test data to/from the cache.
 
@@ -81,7 +81,7 @@ def cached_test_case_wrapper(
     def wrapper(
         generate_data: Callable[P, TestData], format: str
     ) -> Callable[P, TestData]:
-        data_format = _TEST_DATA_FORMATS[format]
+        data_format = get_test_data_format(format)
         # Manually remove <> characters from <locals> instances to avoid filepath issues
         # on NTFS
         function_qualname = generate_data.__qualname__.replace("<", "").replace(">", "")

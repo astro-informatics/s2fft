@@ -35,15 +35,18 @@ def _json_save(path: Path, data: TestData) -> None:
 
 
 @pytest.fixture(scope="session")
-def _TEST_DATA_FORMATS() -> dict[str, _TestDataFormat]:
+def get_test_data_format() -> dict[str, _TestDataFormat]:
     """
-    Lookup dict specifying methods to use when reading/writing data.
+    Function to get object defining format-specific methods to use when reading/writing data.
 
     Exposure as a constant (session-scoped) fixture allows use across the entire testing suite,
-    without re-generation for each test. It is implicitly assumed that this fixture will not be
-    mutated within other fixtures or the test cases themselves.
+    without re-generation for each test.
     """
-    return {
-        "npz": _TestDataFormat("npz", _npz_load, _npz_save),
-        "json": _TestDataFormat("json", _json_load, _json_save),
-    }
+
+    def get_format(format: str) -> _TestDataFormat:
+        return {
+            "npz": _TestDataFormat("npz", _npz_load, _npz_save),
+            "json": _TestDataFormat("json", _json_load, _json_save),
+        }[format]
+
+    return get_format
