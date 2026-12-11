@@ -1,0 +1,723 @@
+from functools import partial
+
+import jax.numpy as jnp
+import numpy as np
+from jax import jit
+
+from s2fft.sampling import s2_samples as samples
+from s2fft.transforms import _ftm_flm_primitive as ftm_flm_prim
+from s2fft.transforms import c_backend_spherical as c_sph
+from s2fft.transforms import otf_recursions as otf
+from s2fft.utils import healpix_ffts as hp
+from s2fft.utils import (
+    iterative_refinement,
+    quadrature,
+    quadrature_jax,
+    resampling,
+    resampling_jax,
+    torch_wrapper,
+)
+from s2fft.utils.deprecation import (
+    warn_precomps_deprecated,
+    warn_spmd_deprecated,
+)
+
+
+def inverse(
+    flm: np.ndarray,
+    L: int,
+    spin: int = 0,
+    nside: int | None = None,
+    sampling: str = "mw",
+    method: str = "numpy",
+    reality: bool = False,
+    precomps: list[np.ndarray] | None = None,
+    spmd: bool = False,
+    L_lower: int = 0,
+    _ssht_backend: int = 1,
+) -> np.ndarray:
+    r"""
+    Wrapper for the inverse spin-spherical harmonic transform.
+
+    Args:
+        flm: Spherical harmonic coefficients.
+        L: Harmonic band-limit.
+        spin: Harmonic spin. Ignored when :code:`method == "jax_healpy"`, which
+            only computes scalar (spin 0) transforms.
+        nside: HEALPix Nside resolution parameter. Only required
+            if sampling="healpix".
+        sampling: Sampling scheme. Supported sampling schemes include
+            {"mw", "mwss", "dh", "gl", "healpix", "cc", "f2"}.
+        method: Execution mode in {"numpy", "jax", "jax_cuda",
+            "jax_ssht", "jax_healpy"}.
+        reality: Whether the signal on the sphere is real. If so,
+            conjugate symmetry is exploited to reduce computational costs.
+            Ignored when :code:`method == "jax_healpy"`, as healpy only
+            transforms real signals, so the signal is always treated as real.
+        precomps: Deprecated and ignored, and passing it warns: the recursions
+            evaluate their starting values and coefficients on the fly, so
+            arrays passed here have no effect, and gradients with respect to
+            them are zero. It will be removed in a future release.
+        spmd: Deprecated and ignored, and passing True warns: the transform
+           runs on one device. It will be removed in a future release.
+        L_lower: Harmonic lower-bound. Transform will only be computed
+            for :math:`\texttt{L\_lower} \leq \ell < \texttt{L}`.
+        _ssht_backend: Whether to default to SSHT core
+            (set to 0) recursions or pick up ducc0 (set to 1) accelerated experimental
+            backend. Experimental, use with caution.
+
+    Raises:
+        ValueError: Transform method not recognised.
+
+    Returns:
+        Signal on the sphere.
+
+    """
+    if spmd:
+        warn_spmd_deprecated()
+    if precomps is not None:
+        warn_precomps_deprecated()
+    if method not in _inverse_functions:
+        raise ValueError(f"Method {method} not recognised.")
+
+    inverse_kwargs = {"flm": flm, "L": L}
+    if method in ("numpy", "jax", "jax_cuda", "torch"):
+        inverse_kwargs.update(sampling=sampling, L_lower=L_lower)
+    if method == "jax_healpy":
+        if sampling.lower() != "healpix":
+            raise ValueError("Healpy only supports healpix sampling.")
+    else:
+        inverse_kwargs.update(spin=spin, reality=reality)
+    if method == "jax_ssht":
+        if sampling.lower() == "healpix":
+            raise ValueError("SSHT does not support healpix sampling.")
+        ssht_sampling = ["mw", "mwss", "dh", "gl"].index(sampling.lower())
+        inverse_kwargs.update(ssht_sampling=ssht_sampling, _ssht_backend=_ssht_backend)
+    else:
+        inverse_kwargs["nside"] = nside
+
+    return _inverse_functions[method](**inverse_kwargs)
+
+
+def inverse_numpy(
+    flm: np.ndarray,
+    L: int,
+    spin: int = 0,
+    nside: int | None = None,
+    sampling: str = "mw",
+    reality: bool = False,
+    precomps: list[np.ndarray] | None = None,
+    L_lower: int = 0,
+) -> np.ndarray:
+    r"""
+    Compute the inverse spin-spherical harmonic transform (numpy).
+
+    Uses separation of variables and exploits the Price & McEwen recursion for accelerated
+    and numerically stable Wiger-d on-the-fly recursions. The memory overhead for this
+    function is theoretically :math:`\mathcal{O}(L^2)`.
+
+    Args:
+        flm: Spherical harmonic coefficients.
+        L: Harmonic band-limit.
+        spin: Harmonic spin.
+        nside: HEALPix Nside resolution parameter. Only required
+            if sampling="healpix".
+        sampling: Sampling scheme. Supported sampling schemes include
+            {"mw", "mwss", "dh", "gl", "healpix", "cc", "f2"}.
+        reality: Whether the signal on the sphere is real. If so,
+            conjugate symmetry is exploited to reduce computational costs.
+        precomps: Deprecated and ignored, and passing it warns: the recursions
+            evaluate their starting values and coefficients on the fly, so
+            arrays passed here have no effect, and gradients with respect to
+            them are zero. It will be removed in a future release.
+        L_lower: Harmonic lower-bound. Transform will only be computed
+            for :math:`\texttt{L\_lower} \leq \ell < \texttt{L}`.
+
+    Returns:
+        Signal on the sphere.
+
+    """
+    if precomps is not None:
+        warn_precomps_deprecated()
+    # Define latitudinal sample positions and Fourier offsets
+    thetas = samples.thetas(L, sampling, nside)
+    m_offset = samples.m_offset(L, sampling)
+    m_start_ind = L - 1 if reality else 0
+    L0 = L_lower
+
+    # Copy flm argument to avoid in-place updates being propagated back to caller
+    flm = flm.copy()
+
+    # Apply harmonic normalisation
+    flm[L0:] = np.einsum(
+        "lm,l->lm", flm[L0:], np.sqrt((2 * np.arange(L0, L) + 1) / (4 * np.pi))
+    )
+
+    # Perform latitudinal wigner-d recursions
+    ftm = otf.inverse_latitudinal_step(
+        flm, thetas, L, spin, nside, sampling, reality, None, L0
+    )
+
+    # Remove south pole singularity
+    if samples.includes_south_pole(sampling):
+        ftm[-1] = 0
+        ftm[-1, L - 1 + spin + m_offset] = np.sum(
+            (-1) ** abs(np.arange(L0, L) - spin) * flm[L0:, L - 1 + spin]
+        )
+    # Remove north pole singularity
+    if samples.includes_north_pole(sampling):
+        ftm[0] = 0
+        ftm[0, L - 1 - spin + m_offset] = np.sum(flm[L0:, L - 1 - spin])
+
+    # Correct healpix theta row offsets
+    if sampling.lower() == "healpix":
+        phase_shifts = hp.ring_phase_shifts_hp(L, nside, False, reality)
+        ftm[:, m_start_ind + m_offset :] *= phase_shifts
+
+    # Perform longitundal Fast Fourier Transforms
+    ftm *= (-1) ** spin
+    if sampling.lower() == "healpix":
+        if reality:
+            ftm[:, m_offset : L - 1 + m_offset] = np.flip(
+                np.conj(ftm[:, L - 1 + m_offset + 1 :]), axis=-1
+            )
+        return hp.healpix_ifft(ftm, L, nside, "numpy", reality)
+    else:
+        if reality:
+            return np.fft.irfft(
+                ftm[:, L - 1 + m_offset :],
+                samples.nphi_equiang(L, sampling),
+                axis=1,
+                norm="forward",
+            )
+        else:
+            return np.fft.ifft(np.fft.ifftshift(ftm, axes=1), axis=1, norm="forward")
+
+
+def inverse_jax(
+    flm: jnp.ndarray,
+    L: int,
+    spin: int = 0,
+    nside: int | None = None,
+    sampling: str = "mw",
+    reality: bool = False,
+    precomps: list[jnp.ndarray] | None = None,
+    spmd: bool = False,
+    L_lower: int = 0,
+    use_healpix_custom_primitive: bool = False,
+) -> jnp.ndarray:
+    r"""
+    Compute the inverse spin-spherical harmonic transform (JAX).
+
+    Uses separation of variables and exploits the Price & McEwen recursion for accelerated
+    and numerically stable Wiger-d on-the-fly recursions. The memory overhead for this
+    function is theoretically :math:`\mathcal{O}(L^2)`. This is a JAX implementation of
+    :func:`~inverse_numpy`.
+
+    Args:
+        flm: Spherical harmonic coefficients.
+        L: Harmonic band-limit.
+        spin: Harmonic spin.
+        nside: HEALPix Nside resolution parameter. Only required
+            if sampling="healpix".
+        sampling: Sampling scheme. Supported sampling schemes include
+            {"mw", "mwss", "dh", "gl", "healpix", "cc", "f2"}.
+        reality: Whether the signal on the sphere is real. If so,
+            conjugate symmetry is exploited to reduce computational costs.
+        precomps: Deprecated and ignored, and passing it warns: the
+            recursions evaluate their starting values and coefficients
+            on the fly, so arrays passed here have no effect, and
+            gradients with respect to them are  zero. It will be removed
+            in a future release.
+        spmd: Deprecated and ignored, and passing True warns: the transform
+            runs on one device. It will be removed in a future release.
+        L_lower: Harmonic lower-bound. Transform will only be computed
+            for :math:`\texttt{L\_lower} \leq \ell < \texttt{L}`.
+        use_healpix_custom_primitive: Whether to use a custom CUDA
+            primitive for computing HEALPix fast Fourier transform when `sampling =
+            "healpix"` and running on a CUDA compatible GPU device. Using a custom
+            primitive reduces long compilation times when just-in-time compiling.
+
+    Returns:
+        Signal on the sphere.
+
+    Raises:
+        RuntimeError: If JAX's 64-bit floats are disabled (``jax_enable_x64``), which
+            the Wigner-d recursion needs.
+
+    """
+    if spmd:
+        warn_spmd_deprecated()
+    if precomps is not None:
+        warn_precomps_deprecated()
+    return _inverse_jax(
+        flm, L, spin, nside, sampling, reality, L_lower, use_healpix_custom_primitive
+    )
+
+
+@partial(jit, static_argnums=(1, 3, 4, 5, 6, 7))
+def _inverse_jax(
+    flm, L, spin, nside, sampling, reality, L_lower, use_healpix_custom_primitive
+):
+    """Implementation of :func:`inverse_jax`, jitted, without its deprecated arguments."""
+    # Define latitudinal sample positions and Fourier offsets
+    thetas = samples.thetas(L, sampling, nside)
+    m_offset = samples.m_offset(L, sampling)
+    m_start_ind = L - 1 if reality else 0
+
+    # Apply harmonic normalisation
+    flm = flm.at[L_lower:].set(
+        jnp.einsum(
+            "lm,l->lm",
+            flm[L_lower:],
+            jnp.sqrt((2 * jnp.arange(L_lower, L) + 1) / (4 * jnp.pi)),
+            optimize=True,
+        )
+    )
+
+    # Perform latitudinal wigner-d recursions via custom JAX primitive.
+    # The primitive registers transpose, JVP and vmap rules so that grad,
+    # vmap, and their compositions all work without falling back to the
+    # generic ``custom_vjp`` machinery.
+    ftm = ftm_flm_prim.flm_to_ftm(
+        flm,
+        thetas,
+        L=L,
+        spin=spin,
+        nside=nside,
+        sampling=sampling,
+        reality=reality,
+        spmd=False,
+        L_lower=L_lower,
+    )
+
+    # Correct healpix theta row offsets
+    if sampling.lower() == "healpix":
+        phase_shifts = hp.ring_phase_shifts_hp_jax(L, nside, False, reality)
+        ftm = ftm.at[:, m_start_ind + m_offset :].multiply(phase_shifts)
+
+    # Perform longitundal Fast Fourier Transforms
+    ftm *= (-1) ** jnp.abs(spin)
+    if reality:
+        ftm = ftm.at[:, m_offset : L - 1 + m_offset].set(
+            jnp.flip(jnp.conj(ftm[:, L - 1 + m_offset + 1 :]), axis=-1)
+        )
+    if sampling.lower() == "healpix":
+        if use_healpix_custom_primitive:
+            return hp.healpix_ifft(ftm, L, nside, "cuda", reality)
+        else:
+            return hp.healpix_ifft(ftm, L, nside, "jax")
+    else:
+        ftm = jnp.conj(jnp.fft.ifftshift(ftm, axes=1))
+        f = jnp.conj(jnp.fft.fft(ftm, axis=1, norm="backward"))
+        return jnp.real(f) if reality else f
+
+
+inverse_torch = torch_wrapper.wrap_as_torch_function(inverse_jax)
+
+
+def forward(
+    f: np.ndarray,
+    L: int,
+    spin: int = 0,
+    nside: int | None = None,
+    sampling: str = "mw",
+    method: str = "numpy",
+    reality: bool = False,
+    precomps: list[np.ndarray] | None = None,
+    spmd: bool = False,
+    L_lower: int = 0,
+    iter: int | None = None,
+    _ssht_backend: int = 1,
+) -> np.ndarray:
+    r"""
+    Wrapper for the forward spin-spherical harmonic transform.
+
+    Args:
+        f: Signal on the sphere.
+        L: Harmonic band-limit.
+        spin: Harmonic spin. Ignored when :code:`method == "jax_healpy"`,
+            which only computes scalar (spin 0) transforms.
+        nside: HEALPix Nside resolution parameter. Only required
+            if sampling="healpix".
+        sampling: Sampling scheme. Supported sampling schemes include
+            {"mw", "mwss", "dh", "gl", "healpix", "cc", "f2"}.
+        method: Execution mode in {"numpy", "jax", "jax_cuda",
+            "jax_ssht", "jax_healpy"}.
+        reality: Whether the signal on the sphere is real. If so,
+            conjugate symmetry is exploited to reduce computational costs.
+            Ignored when :code:`method == "jax_healpy"`, as healpy only
+            transforms real signals, so the signal is always treated as real.
+        precomps: Deprecated and ignored, and passing it warns: the recursions
+            evaluate their starting values and coefficients on the fly, so arrays
+            passed here have no effect, and gradients with respect to them are
+            zero. It will be removed in a future release.
+        spmd: Deprecated and ignored, and passing True warns: the transform
+            runs on one device. It will be removed in a future release.
+        L_lower: Harmonic lower-bound. Transform will only be computed
+            for :math:`\texttt{L\_lower} \leq \ell < \texttt{L}`.
+        iter: Number of iterative refinement iterations to use to
+            improve accuracy of forward transform (as an inverse of inverse transform).
+            Primarily of use with HEALPix sampling for which there is not a sampling
+            theorem, and round-tripping through the forward and inverse transforms will
+            introduce an error. If set to `None`, the default, 3 iterations will be used
+            if :code:`sampling == "healpix"` and :code:`method == "jax_healpy"` and zero
+            otherwise. Not used for `jax_ssht` method.
+        _ssht_backend: Whether to default to SSHT core
+            (set to 0) recursions or pick up ducc0 (set to 1) accelerated experimental
+            backend. Experimental, use with caution.
+
+    Raises:
+        ValueError: Transform method not recognised.
+
+    Returns:
+        Spherical harmonic coefficients.
+
+    """
+    if spmd:
+        warn_spmd_deprecated()
+    if precomps is not None:
+        warn_precomps_deprecated()
+    if method not in _forward_functions:
+        raise ValueError(f"Method {method} not recognised.")
+
+    if iter is None:
+        iter = 3 if sampling.lower() == "healpix" and method == "jax_healpy" else 0
+
+    forward_kwargs = {"f": f, "L": L}
+    if method in ("numpy", "jax", "jax_cuda", "torch"):
+        forward_kwargs.update(sampling=sampling, L_lower=L_lower)
+    if method == "jax_healpy":
+        if sampling.lower() != "healpix":
+            raise ValueError("Healpy only supports healpix sampling.")
+        forward_kwargs["iter"] = iter
+    else:
+        forward_kwargs.update(spin=spin, reality=reality)
+    if method == "jax_ssht":
+        if sampling.lower() == "healpix":
+            raise ValueError("SSHT does not support healpix sampling.")
+        ssht_sampling = ["mw", "mwss", "dh", "gl"].index(sampling.lower())
+        forward_kwargs.update(ssht_sampling=ssht_sampling, _ssht_backend=_ssht_backend)
+    else:
+        forward_kwargs["nside"] = nside
+
+    if iter > 0 and method != "jax_healpy":
+        f = forward_kwargs.pop("f")
+        inverse_kwargs = forward_kwargs.copy()
+        return iterative_refinement.forward_with_iterative_refinement(
+            f=f,
+            n_iter=iter,
+            forward_function=partial(_forward_functions[method], **forward_kwargs),
+            backward_function=partial(_inverse_functions[method], **inverse_kwargs),
+        )
+    else:
+        return _forward_functions[method](**forward_kwargs)
+
+
+def forward_numpy(
+    f: np.ndarray,
+    L: int,
+    spin: int = 0,
+    nside: int | None = None,
+    sampling: str = "mw",
+    reality: bool = False,
+    precomps: list[np.ndarray] | None = None,
+    L_lower: int = 0,
+) -> np.ndarray:
+    r"""
+    Compute the forward spin-spherical harmonic transform (JAX).
+
+    Uses separation of variables and exploits the Price & McEwen recursion for accelerated
+    and numerically stable Wiger-d on-the-fly recursions. The memory overhead for this
+    function is theoretically :math:`\mathcal{O}(L^2)`.
+
+    Args:
+        f: Signal on the sphere
+        L: Harmonic band-limit.
+        spin: Harmonic spin.
+        nside: HEALPix Nside resolution parameter. Only required
+            if sampling="healpix".
+        sampling: Sampling scheme. Supported sampling schemes include
+            {"mw", "mwss", "dh", "gl", "healpix", "cc", "f2"}.
+        reality: Whether the signal on the sphere is real. If so,
+            conjugate symmetry is exploited to reduce computational costs.
+        precomps: Deprecated and ignored, and passing it warns: the recursions
+            evaluate their starting values and coefficients on the fly, so
+            arrays passed here have no effect, and gradients with respect
+            to them are zero. It will be removed in a future release.
+        L_lower: Harmonic lower-bound. Transform will only be computed
+            for :math:`\texttt{L\_lower} \leq \ell < \texttt{L}`.
+
+    Returns:
+        Spherical harmonic coefficients
+
+    """
+    if precomps is not None:
+        warn_precomps_deprecated()
+    # Resample mw onto mwss and double resolution of both
+    if sampling.lower() == "mw":
+        f = resampling.mw_to_mwss(f, L, spin)
+    if sampling.lower() in ["mw", "mwss"]:
+        sampling = "mwss"
+        f = resampling.upsample_by_two_mwss(f, L, spin)
+        thetas = samples.thetas(2 * L, sampling)
+    else:
+        thetas = samples.thetas(L, sampling, nside)
+
+    # Define latitudinal sample positions and Fourier offsets
+    weights = quadrature.quad_weights_transform(L, sampling, 0, nside)
+    m_offset = samples.m_offset(L, sampling)
+    m_start_ind = L - 1 if reality else 0
+    L0 = L_lower
+
+    # Perform longitundal Fast Fourier Transforms
+    if sampling.lower() == "healpix":
+        ftm = hp.healpix_fft(f, L, nside, "numpy", reality)
+    else:
+        if reality:
+            t = np.fft.rfft(np.real(f), axis=1, norm="backward")
+            if m_offset != 0:
+                t = t[:, :-1]
+            ftm = np.zeros_like(f).astype(np.complex128)
+            ftm[:, L - 1 + m_offset :] = t
+        else:
+            ftm = np.fft.fftshift(np.fft.fft(f, axis=1, norm="backward"), axes=1)
+
+    # Apply quadrature weights
+    ftm = np.einsum("tm,t->tm", ftm, weights)
+
+    # Correct healpix theta row offsets
+    if sampling.lower() == "healpix":
+        phase_shifts = hp.ring_phase_shifts_hp(L, nside, True, reality)
+        ftm[:, m_start_ind + m_offset :] *= phase_shifts
+
+    # For a real signal the columns m < 0 of ftm are the conjugates of those m > 0.
+    # They are not used at spin 0, but are at other spins.
+    if reality:
+        ftm[:, m_offset : L - 1 + m_offset] = np.flip(
+            np.conj(ftm[:, L + m_offset :]), axis=-1
+        )
+
+    # Perform latitudinal wigner-d recursions
+    if samples.includes_both_poles(sampling):
+        flm = otf.forward_latitudinal_step(
+            ftm[1:-1],
+            thetas[1:-1],
+            L,
+            spin,
+            nside,
+            sampling,
+            reality,
+            None,
+            L0,
+        )
+    else:
+        flm = otf.forward_latitudinal_step(
+            ftm, thetas, L, spin, nside, sampling, reality, None, L0
+        )
+
+    # Include both pole singularities explicitly
+    if samples.includes_both_poles(sampling):
+        flm[L0:, L - 1 + spin] += (-1) ** abs(np.arange(L0, L) - spin) * ftm[
+            -1, L - 1 + spin + m_offset
+        ]
+        flm[L0:, L - 1 - spin] += ftm[0, L - 1 - spin + m_offset]
+
+    # Apply harmonic normalisation
+    flm[L0:] = np.einsum(
+        "lm,l->lm", flm[L0:], np.sqrt((2 * np.arange(L0, L) + 1) / (4 * np.pi))
+    )
+
+    # Mirror to complete hermitian conjugate: at spin 0 the coefficients m < 0 of a
+    # real signal follow from those m > 0, and at other spins they were computed
+    if reality and spin == 0:
+        m_conj = (-1) ** (np.arange(1, L) % 2)
+        flm[..., :m_start_ind] = np.flip(
+            m_conj * np.conj(flm[..., m_start_ind + 1 :]), axis=-1
+        )
+
+    # Enforce spin condition explicitly
+    flm[: max(abs(spin), L_lower)] = 0.0
+
+    return flm * (-1) ** spin
+
+
+def forward_jax(
+    f: jnp.ndarray,
+    L: int,
+    spin: int = 0,
+    nside: int | None = None,
+    sampling: str = "mw",
+    reality: bool = False,
+    precomps: list[jnp.ndarray] | None = None,
+    spmd: bool = False,
+    L_lower: int = 0,
+    use_healpix_custom_primitive: bool = False,
+) -> jnp.ndarray:
+    r"""
+    Compute the forward spin-spherical harmonic transform (JAX).
+
+    Uses separation of variables and exploits the Price & McEwen recursion for accelerated
+    and numerically stable Wiger-d on-the-fly recursions. The memory overhead for this
+    function is theoretically :math:`\mathcal{O}(L^2)`. This is a JAX implementation of
+    :func:`~forward_numpy`.
+
+    Args:
+        f: Signal on the sphere
+        L: Harmonic band-limit.
+        spin: Harmonic spin.
+        nside: HEALPix Nside resolution parameter. Only required
+            if sampling="healpix".
+        sampling: Sampling scheme. Supported sampling schemes include
+            {"mw", "mwss", "dh", "gl", "healpix", "cc", "f2"}.
+        reality: Whether the signal on the sphere is real. If so,
+            conjugate symmetry is exploited to reduce computational costs.
+        precomps: Deprecated and ignored, and passing it warns: the recursions
+            evaluate their starting values and coefficients on the fly, so
+            arrays passed here have no effect, and gradients with respect to
+            them are zero. It will be removed in a future release.
+        spmd: Deprecated and ignored, and passing True warns: the transform
+            runs on one device. It will be removed in a future release.
+        L_lower: Harmonic lower-bound. Transform will only be computed
+            for :math:`\texttt{L\_lower} \leq \ell < \texttt{L}`.
+        use_healpix_custom_primitive: Whether to use a custom CUDA
+            primitive for computing HEALPix fast Fourier transform when `sampling =
+            "healpix"` and running on a CUDA compatible GPU device. Using a custom
+            primitive reduces long compilation times when just-in-time compiling.
+
+    Returns:
+        Spherical harmonic coefficients
+
+    Raises:
+        RuntimeError: If JAX's 64-bit floats are disabled (``jax_enable_x64``), which
+            the Wigner-d recursion needs.
+
+    """
+    if spmd:
+        warn_spmd_deprecated()
+    if precomps is not None:
+        warn_precomps_deprecated()
+    return _forward_jax(
+        f, L, spin, nside, sampling, reality, L_lower, use_healpix_custom_primitive
+    )
+
+
+@partial(jit, static_argnums=(1, 3, 4, 5, 6, 7))
+def _forward_jax(
+    f, L, spin, nside, sampling, reality, L_lower, use_healpix_custom_primitive
+):
+    """Implementation of :func:`forward_jax`, jitted, without its deprecated arguments."""
+    # Resample mw onto mwss and double resolution of both
+    if sampling.lower() == "mw":
+        f = resampling_jax.mw_to_mwss(f, L, spin)
+    if sampling.lower() in ["mw", "mwss"]:
+        sampling = "mwss"
+        f = resampling_jax.upsample_by_two_mwss(f, L, spin)
+        thetas = samples.thetas(2 * L, sampling)
+    else:
+        thetas = samples.thetas(L, sampling, nside)
+
+    # Define latitudinal sample positions and Fourier offsets
+    weights = quadrature_jax.quad_weights_transform(L, sampling, nside)
+    m_offset = samples.m_offset(L, sampling)
+    m_start_ind = L - 1 if reality else 0
+
+    # Perform longitundal Fast Fourier Transforms
+    if sampling.lower() == "healpix":
+        if use_healpix_custom_primitive:
+            ftm = hp.healpix_fft(f, L, nside, "cuda", reality)
+        else:
+            ftm = hp.healpix_fft(f, L, nside, "jax", reality)
+    else:
+        if reality:
+            t = jnp.fft.rfft(jnp.real(f), axis=1, norm="backward")
+            if m_offset != 0:
+                t = t[:, :-1]
+            ftm = jnp.zeros_like(f).astype(jnp.complex128)
+            ftm = ftm.at[:, L - 1 + m_offset :].set(t)
+        else:
+            ftm = jnp.fft.fftshift(jnp.fft.fft(f, axis=1, norm="backward"), axes=1)
+
+    # Apply quadrature weights
+    ftm = jnp.einsum("tm,t->tm", ftm, weights, optimize=True)
+
+    # Correct healpix theta row offsets
+    if sampling.lower() == "healpix":
+        phase_shifts = hp.ring_phase_shifts_hp_jax(L, nside, True, reality)
+        ftm = ftm.at[:, m_start_ind + m_offset :].multiply(phase_shifts)
+
+    # For a real signal the columns m < 0 of ftm are the conjugates of those m > 0.
+    # They are not used at spin 0, but are at other spins.
+    if reality:
+        ftm = ftm.at[:, m_offset : L - 1 + m_offset].set(
+            jnp.flip(jnp.conj(ftm[:, L + m_offset :]), axis=-1)
+        )
+
+    # Perform latitudinal wigner-d recursions via custom JAX primitive.
+    # The primitive registers transpose, JVP and vmap rules so that grad,
+    # vmap, and their compositions all work without falling back to the
+    # generic ``custom_vjp`` machinery.
+    flm = ftm_flm_prim.ftm_to_flm(
+        ftm,
+        thetas,
+        L=L,
+        spin=spin,
+        nside=nside,
+        sampling=sampling,
+        reality=reality,
+        spmd=False,
+        L_lower=L_lower,
+    )
+
+    # Apply harmonic normalisation
+    flm = flm.at[L_lower:].set(
+        jnp.einsum(
+            "lm,l->lm",
+            flm[L_lower:],
+            jnp.sqrt((2 * jnp.arange(L_lower, L) + 1) / (4 * jnp.pi)),
+            optimize=True,
+        )
+    )
+
+    # Hermitian conjugate symmetry: at spin 0 the coefficients m < 0 of a real signal
+    # follow from those m > 0, and at other spins they were computed
+    if reality:
+        flm = flm.at[..., :m_start_ind].set(
+            jnp.where(
+                spin == 0,
+                jnp.flip(
+                    (-1) ** (jnp.arange(1, L) % 2)
+                    * jnp.conj(flm[..., m_start_ind + 1 :]),
+                    axis=-1,
+                ),
+                flm[..., :m_start_ind],
+            )
+        )
+
+    # Enforce spin condition explicitly.
+    indices = jnp.repeat(jnp.expand_dims(jnp.arange(L), -1), 2 * L - 1, axis=-1)
+    flm = jnp.where(indices < abs(spin), jnp.zeros_like(flm), flm[..., :])
+
+    return flm * (-1) ** jnp.abs(spin)
+
+
+forward_torch = torch_wrapper.wrap_as_torch_function(forward_jax)
+
+
+_inverse_functions = {
+    "numpy": inverse_numpy,
+    "jax": inverse_jax,
+    "jax_cuda": partial(inverse_jax, use_healpix_custom_primitive=True),
+    "jax_ssht": c_sph.ssht_inverse,
+    "jax_healpy": c_sph.healpy_inverse,
+    "torch": inverse_torch,
+}
+
+_forward_functions = {
+    "numpy": forward_numpy,
+    "jax": forward_jax,
+    "jax_cuda": partial(forward_jax, use_healpix_custom_primitive=True),
+    "jax_ssht": c_sph.ssht_forward,
+    "jax_healpy": c_sph.healpy_forward,
+    "torch": forward_torch,
+}

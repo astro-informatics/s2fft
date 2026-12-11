@@ -12,7 +12,8 @@ L_to_test = [16]
 L_lower_to_test = [2]
 spin_to_test = [-2, 0, 1]
 nside_to_test = [8]
-sampling_to_test = ["mw", "mwss", "dh", "gl"]
+sampling_to_test_ssht = ["mw", "mwss", "dh", "gl"]
+sampling_to_test = sampling_to_test_ssht + ["cc", "f2"]
 reality_to_test = [False, True]
 
 
@@ -30,9 +31,6 @@ def test_inverse_custom_gradients(
     sampling: str,
     reality: bool,
 ):
-    if reality and spin != 0:
-        pytest.skip("Reality only valid for scalar fields (spin=0).")
-
     flm = flm_generator(L=L, L_lower=L_lower, spin=spin, reality=reality)
     flm_target = flm_generator(L=L, L_lower=L_lower, spin=spin, reality=reality)
     f_target = spherical.inverse_jax(
@@ -76,9 +74,6 @@ def test_forward_custom_gradients(
     sampling: str,
     reality: bool,
 ):
-    if reality and spin != 0:
-        pytest.skip("Reality only valid for scalar fields (spin=0).")
-
     flm_target = flm_generator(L=L, L_lower=L_lower, spin=spin, reality=reality)
     flm = flm_generator(L=L, L_lower=L_lower, spin=spin, reality=reality)
     f = spherical.inverse_jax(
@@ -122,9 +117,6 @@ def test_healpix_inverse_custom_gradients(
 ):
     sampling = "healpix"
     L = 2 * nside
-
-    if reality and spin != 0:
-        pytest.skip("Reality only valid for scalar fields (spin=0).")
 
     flm = flm_generator(L=L, L_lower=L_lower, spin=spin, reality=reality)
     flm_target = flm_generator(L=L, L_lower=L_lower, spin=spin, reality=reality)
@@ -174,9 +166,6 @@ def test_healpix_forward_custom_gradients(
     sampling = "healpix"
     L = 2 * nside
 
-    if reality and spin != 0:
-        pytest.skip("Reality only valid for scalar fields (spin=0).")
-
     flm_target = flm_generator(L=L, L_lower=L_lower, spin=spin, reality=reality)
     flm = flm_generator(L=L, L_lower=L_lower, spin=spin, reality=reality)
     f = spherical.inverse_jax(
@@ -214,7 +203,7 @@ def test_healpix_forward_custom_gradients(
 @pytest.mark.parametrize("L", L_to_test)
 @pytest.mark.parametrize("L_lower", L_lower_to_test)
 @pytest.mark.parametrize("spin", spin_to_test)
-@pytest.mark.parametrize("sampling", sampling_to_test)
+@pytest.mark.parametrize("sampling", sampling_to_test_ssht)
 @pytest.mark.parametrize("reality", reality_to_test)
 @pytest.mark.parametrize("_ssht_backend", [0, 1])
 @pytest.mark.filterwarnings("ignore::RuntimeWarning")
@@ -228,8 +217,7 @@ def test_ssht_c_backend_inverse_custom_gradients(
     _ssht_backend: int,
 ):
     if reality and spin != 0:
-        pytest.skip("Reality only valid for scalar fields (spin=0).")
-
+        pytest.skip("ssht has no reality=True at spin != 0 (pyssht raises).")
     if sampling.lower() == "dh" and _ssht_backend == 1:
         pytest.skip("Driscoll Healy ducc0 backend gradient calculation tempremental.")
 
@@ -264,7 +252,7 @@ def test_ssht_c_backend_inverse_custom_gradients(
 @pytest.mark.parametrize("L", L_to_test)
 @pytest.mark.parametrize("L_lower", L_lower_to_test)
 @pytest.mark.parametrize("spin", spin_to_test)
-@pytest.mark.parametrize("sampling", sampling_to_test)
+@pytest.mark.parametrize("sampling", sampling_to_test_ssht)
 @pytest.mark.parametrize("reality", reality_to_test)
 @pytest.mark.parametrize("_ssht_backend", [0, 1])
 @pytest.mark.filterwarnings("ignore::RuntimeWarning")
@@ -278,8 +266,7 @@ def test_ssht_c_backend_forward_custom_gradients(
     _ssht_backend: int,
 ):
     if reality and spin != 0:
-        pytest.skip("Reality only valid for scalar fields (spin=0).")
-
+        pytest.skip("ssht has no reality=True at spin != 0 (pyssht raises).")
     if sampling.lower() == "dh" and _ssht_backend == 1:
         pytest.skip("Driscoll Healy ducc0 backend gradient calculation tempremental.")
 

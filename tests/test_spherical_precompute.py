@@ -7,52 +7,31 @@ import torch
 
 from s2fft.base_transforms import spherical as base
 from s2fft.precompute_transforms import construct as c
-from s2fft.precompute_transforms.spherical import _kernel_functions, forward, inverse
+from s2fft.precompute_transforms.spherical import forward, inverse
 from s2fft.sampling import s2_samples as samples
 
 jax.config.update("jax_enable_x64", True)
 
-# Maximum spin number at which Price-McEwen recursion is sufficiently accurate.
-# For spins > PM_MAX_STABLE_SPIN one should default to the Risbo recursion.
-PM_MAX_STABLE_SPIN = 6
 
 L_to_test = [12]
 spin_to_test = [-2, 0, 6]
 nside_to_test = [4, 5]
 L_to_nside_ratio = [2, 3]
-sampling_to_test = ["mw", "mwss", "dh", "gl"]
+sampling_to_test_ssht = ["mw", "mwss", "dh", "gl"]
+sampling_to_test = sampling_to_test_ssht + ["cc", "f2"]
 reality_to_test = [True, False]
 methods_to_test = ["numpy", "jax", "torch"]
 recursions_to_test = ["price-mcewen", "risbo", "auto"]
 iter_to_test = [0, 1]
 
 
-def get_flm_and_kernel(
-    flm_generator,
-    L,
-    spin,
-    sampling,
-    reality,
-    method,
-    recursion,
-    forward,
-    nside=None,
-):
-    flm = flm_generator(L=L, spin=spin, reality=reality)
-    kfunc = _kernel_functions[method]
-    kernel = kfunc(L, spin, reality, sampling, nside, forward, recursion=recursion)
-    return flm, kernel
-
-
 def get_tol(sampling):
-    return 1e-8 if sampling.lower() in ["dh", "gl"] else 1e-12
-
-
-def check_spin(recursion, spin):
-    if recursion.lower() == "price-mcewen" and abs(spin) >= PM_MAX_STABLE_SPIN:
-        pytest.skip(
-            f"price-mcewen recursion not accurate above |spin| = {PM_MAX_STABLE_SPIN}"
-        )
+    if sampling.lower() in ("dh", "gl"):
+        return 1e-8
+    elif sampling.lower() in ("cc", "f2"):
+        return 1e-10
+    else:
+        return 1e-12
 
 
 def check_inverse_transform(
@@ -96,7 +75,7 @@ def check_forward_transform(
 @pytest.mark.parametrize("method", methods_to_test)
 @pytest.mark.parametrize("recursion", recursions_to_test)
 def test_transform_inverse(
-    flm_generator,
+    get_flm_and_precompute_kernel,
     L: int,
     spin: int,
     sampling: str,
@@ -104,9 +83,8 @@ def test_transform_inverse(
     method: str,
     recursion: str,
 ):
-    check_spin(recursion, spin)
-    flm, kernel = get_flm_and_kernel(
-        flm_generator, L, spin, sampling, reality, method, recursion, forward=False
+    flm, kernel = get_flm_and_precompute_kernel(
+        L, spin, sampling, reality, method, recursion, forward=False
     )
     check_inverse_transform(flm, kernel, L, spin, sampling, reality, method)
 
@@ -118,7 +96,7 @@ def test_transform_inverse(
 @pytest.mark.parametrize("reality", reality_to_test)
 @pytest.mark.parametrize("recursion", recursions_to_test)
 def test_transform_inverse_torch_gradcheck(
-    flm_generator,
+    get_flm_and_precompute_kernel,
     L: int,
     spin: int,
     sampling: str,
@@ -126,8 +104,8 @@ def test_transform_inverse_torch_gradcheck(
     recursion: str,
 ):
     method = "torch"
-    flm, kernel = get_flm_and_kernel(
-        flm_generator, L, spin, sampling, reality, method, recursion, forward=False
+    flm, kernel = get_flm_and_precompute_kernel(
+        L, spin, sampling, reality, method, recursion, forward=False
     )
     flm = torch.from_numpy(flm)
     flm.requires_grad = True
@@ -140,7 +118,7 @@ def test_transform_inverse_torch_gradcheck(
 @pytest.mark.parametrize("method", methods_to_test)
 @pytest.mark.parametrize("recursion", recursions_to_test)
 def test_transform_inverse_healpix(
-    flm_generator,
+    get_flm_and_precompute_kernel,
     nside: int,
     ratio: int,
     reality: bool,
@@ -150,8 +128,7 @@ def test_transform_inverse_healpix(
     sampling = "healpix"
     spin = 0
     L = ratio * nside
-    flm, kernel = get_flm_and_kernel(
-        flm_generator,
+    flm, kernel = get_flm_and_precompute_kernel(
         L,
         spin,
         sampling,
@@ -170,7 +147,7 @@ def test_transform_inverse_healpix(
 @pytest.mark.parametrize("reality", reality_to_test)
 @pytest.mark.parametrize("recursion", recursions_to_test)
 def test_transform_inverse_healpix_torch_gradcheck(
-    flm_generator,
+    get_flm_and_precompute_kernel,
     nside: int,
     ratio: int,
     reality: bool,
@@ -180,8 +157,7 @@ def test_transform_inverse_healpix_torch_gradcheck(
     sampling = "healpix"
     spin = 0
     L = ratio * nside
-    flm, kernel = get_flm_and_kernel(
-        flm_generator,
+    flm, kernel = get_flm_and_precompute_kernel(
         L,
         spin,
         sampling,
@@ -205,7 +181,7 @@ def test_transform_inverse_healpix_torch_gradcheck(
 @pytest.mark.parametrize("method", methods_to_test)
 @pytest.mark.parametrize("recursion", recursions_to_test)
 def test_transform_forward(
-    flm_generator,
+    get_flm_and_precompute_kernel,
     L: int,
     spin: int,
     sampling: str,
@@ -213,9 +189,8 @@ def test_transform_forward(
     method: str,
     recursion: str,
 ):
-    check_spin(recursion, spin)
-    flm, kernel = get_flm_and_kernel(
-        flm_generator, L, spin, sampling, reality, method, recursion, forward=True
+    flm, kernel = get_flm_and_precompute_kernel(
+        L, spin, sampling, reality, method, recursion, forward=True
     )
     check_forward_transform(flm, kernel, L, spin, sampling, reality, method)
 
@@ -227,7 +202,7 @@ def test_transform_forward(
 @pytest.mark.parametrize("reality", reality_to_test)
 @pytest.mark.parametrize("recursion", recursions_to_test)
 def test_transform_forward_torch_gradcheck(
-    flm_generator,
+    get_flm_and_precompute_kernel,
     L: int,
     spin: int,
     sampling: str,
@@ -235,8 +210,8 @@ def test_transform_forward_torch_gradcheck(
     recursion: str,
 ):
     method = "torch"
-    flm, kernel = get_flm_and_kernel(
-        flm_generator, L, spin, sampling, reality, method, recursion, forward=True
+    flm, kernel = get_flm_and_precompute_kernel(
+        L, spin, sampling, reality, method, recursion, forward=True
     )
     f = torch.from_numpy(base.inverse(flm, L, spin, sampling, reality=reality))
     f.requires_grad = True
@@ -250,7 +225,7 @@ def test_transform_forward_torch_gradcheck(
 @pytest.mark.parametrize("recursion", recursions_to_test)
 @pytest.mark.parametrize("iter", iter_to_test)
 def test_transform_forward_healpix(
-    flm_generator,
+    get_flm_and_precompute_kernel,
     nside: int,
     ratio: int,
     reality: bool,
@@ -261,9 +236,7 @@ def test_transform_forward_healpix(
     sampling = "healpix"
     spin = 0
     L = ratio * nside
-    check_spin(recursion, spin)
-    flm, kernel = get_flm_and_kernel(
-        flm_generator,
+    flm, kernel = get_flm_and_precompute_kernel(
         L,
         spin,
         sampling,
@@ -283,7 +256,7 @@ def test_transform_forward_healpix(
 @pytest.mark.parametrize("recursion", recursions_to_test)
 @pytest.mark.parametrize("iter", iter_to_test)
 def test_transform_forward_healpix_torch_gradcheck(
-    flm_generator,
+    get_flm_and_precompute_kernel,
     nside: int,
     ratio: int,
     reality: bool,
@@ -294,8 +267,7 @@ def test_transform_forward_healpix_torch_gradcheck(
     sampling = "healpix"
     spin = 0
     L = ratio * nside
-    flm, kernel = get_flm_and_kernel(
-        flm_generator,
+    flm, kernel = get_flm_and_precompute_kernel(
         L,
         spin,
         sampling,
@@ -313,7 +285,7 @@ def test_transform_forward_healpix_torch_gradcheck(
 
 
 @pytest.mark.parametrize("spin", [0, 20, 30, -20, -30])
-@pytest.mark.parametrize("sampling", sampling_to_test)
+@pytest.mark.parametrize("sampling", sampling_to_test_ssht)
 @pytest.mark.parametrize("reality", reality_to_test)
 def test_transform_inverse_high_spin(
     cached_ssht_test_case: Callable, spin: int, sampling: str, reality: bool
@@ -332,7 +304,7 @@ def test_transform_inverse_high_spin(
 
 
 @pytest.mark.parametrize("spin", [0, 20, 30, -20, -30])
-@pytest.mark.parametrize("sampling", sampling_to_test)
+@pytest.mark.parametrize("sampling", sampling_to_test_ssht)
 @pytest.mark.parametrize("reality", reality_to_test)
 def test_transform_forward_high_spin(
     cached_ssht_test_case: Callable, spin: int, sampling: str, reality: bool
@@ -366,3 +338,70 @@ def test_inverse_transform_unrecognised_method_raises():
     flm = np.zeros(samples.flm_shape(L))
     with pytest.raises(ValueError, match=f"{method} not recognised"):
         inverse(flm, L, method=method)
+
+
+@pytest.mark.parametrize("spin", [8, 12, -12])
+@pytest.mark.parametrize("sampling", sampling_to_test + ["healpix"])
+@pytest.mark.parametrize("forward", [False, True])
+def test_spin_spherical_kernel_price_mcewen_high_spin(
+    spin: int, sampling: str, forward: bool
+):
+    # The Price-McEwen recursion lost accuracy on the rings nearest the poles beyond
+    # |spin| ~ 4 (issue #176) and was refused above |spin| = 6; check its kernels
+    # against those from the independent Risbo recursion.
+    L = 16
+    nside = L // 2 if sampling == "healpix" else None
+    kernel_risbo = c.spin_spherical_kernel_jax(
+        L, spin, False, sampling, nside, forward, "risbo"
+    )
+    for kernel_function in (c.spin_spherical_kernel_jax, c.spin_spherical_kernel):
+        kernel = kernel_function(
+            L, spin, False, sampling, nside, forward, "price-mcewen"
+        )
+        np.testing.assert_allclose(kernel, kernel_risbo, rtol=0, atol=1e-13)
+
+
+@pytest.mark.parametrize("spin", [0, 8, -12])
+@pytest.mark.parametrize("sampling", ["mw", "gl", "healpix"])
+@pytest.mark.parametrize("forward", [False, True])
+def test_spin_spherical_kernel_jax_jit(spin: int, sampling: str, forward: bool):
+    # The kernel from the automatically chosen recursion must also build under jit.
+    L = 16
+    nside = L // 2 if sampling == "healpix" else None
+    kernel = jax.jit(
+        lambda: c.spin_spherical_kernel_jax(L, spin, False, sampling, nside, forward)
+    )()
+    kernel_risbo = c.spin_spherical_kernel_jax(
+        L, spin, False, sampling, nside, forward, "risbo"
+    )
+    np.testing.assert_allclose(kernel, kernel_risbo, rtol=0, atol=1e-13)
+
+
+@pytest.mark.parametrize("sampling", ("gl", "healpix"))
+def test_wigner_kernel_fft_mode_non_equiangular_scheme_raises(sampling):
+    mode = "fft"
+    L = 1
+    N = 1
+    for wigner_kernel_function in (c.wigner_kernel_jax, c.wigner_kernel):
+        with pytest.raises(ValueError, match=f"not valid for {sampling} sampling"):
+            wigner_kernel_function(L, N, sampling=sampling, mode=mode)
+
+
+@pytest.mark.parametrize("sampling", ("mw", "mwss", "dh", "cc", "f2"))
+@pytest.mark.parametrize("L", [1, 2, 5])
+def test_n_sample_wigner_fourier_inverse_fft(sampling, L):
+    assert samples.is_equiangular_in_theta(sampling)
+    if sampling == "cc" and L == 1:
+        pytest.skip("sampling='cc' requires L > 1")
+    n_sample = c._n_sample_wigner_fourier_inverse_fft(
+        sampling, samples.ntheta(L, sampling)
+    )
+    assert isinstance(n_sample, int)
+    assert n_sample >= 0
+
+
+def test_n_sample_wigner_fourier_inverse_fft_raises():
+    sampling = "invalid_sampling"
+    n_theta = 1
+    with pytest.raises(ValueError, match=f"{sampling} not recognised"):
+        c._n_sample_wigner_fourier_inverse_fft(sampling, n_theta)

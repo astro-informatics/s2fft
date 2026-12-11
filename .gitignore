@@ -20,7 +20,7 @@ resources/
 .matrices/
 s2fft.code-workspace
 .tox
-s2fft/_version.py
+src/**/_version.py
 tests/cached-test-data/**
 
 #c++/cuda/cmake
@@ -36,3 +36,7 @@ install_manifest.txt
 compile_commands.json
 CTestTestfile.cmake
 _deps
+
+# Docs build
+docs/tutorials/
+docs/sg_execution_times.rst
