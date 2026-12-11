@@ -1,56 +1,23 @@
-# Author list automatically generated from .allcontributorsrc by running
-#     python .scripts/update_citation.py
-# Any manual updates to author list here may be overwritten
 cff-version: 1.2.0
-title: 's2fft: Differentiable and accelerated spherical transforms with JAX'
-message: If you use this software, please cite it using the metadata from this file.
+title: >-
+  s2fft: Differentiable and accelerated spherical transforms with JAX
+message: >-
+  If you use this software, please cite it using the metadata from this file.
 type: software
 authors:
-- given-names: Matthew A.
-  family-names: Price
-  affiliation: University College London
-  website: https://cosmomatt.github.io/
-  alias: CosmoMatt
-- given-names: Jason
-  orcid: https://orcid.org/0000-0002-5852-8890
-  family-names: McEwen
-  affiliation: University College London
-  website: http://www.jasonmcewen.org/
-  alias: jasonmcewen
-- given-names: Matt
-  family-names: Graham
-  alias: matt-graham
-  website: http://matt-graham.github.io
-- given-names: ''
-  family-names: sfmig
-  alias: sfmig
-  website: https://sfmig.github.io/
-- given-names: Devaraj
-  family-names: Gopinathan
-  alias: Devaraj-G
-  website: https://github.com/Devaraj-G
-- given-names: Francois
-  family-names: Lanusse
-  alias: EiffL
-  website: http://flanusse.net
-- given-names: Wassim
-  family-names: KABALAN
-  alias: ASKabalan
-  website: https://github.com/ASKabalan
-- given-names: Will
-  family-names: Graham
-  alias: willGraham01
-  website: https://willgraham01.github.io/
-- given-names: Artem
-  family-names: Basyrov
-  alias: ArtemBasyrov
-  website: https://github.com/ArtemBasyrov
-- given-names: Anže
-  family-names: Slosar
-  alias: slosar
-  website: http://www.slosar.com/aslosar
-repository-code: https://github.com/astro-informatics/s2fft
-url: https://astro-informatics.github.io/s2fft
+  - given-names: Matthew A.
+    family-names: Price
+    affiliation: University College London
+    website: 'https://cosmomatt.github.io/'
+    alias: CosmoMatt
+  - given-names: Jason
+    orcid: 'https://orcid.org/0000-0002-5852-8890'
+    family-names: McEwen
+    affiliation: University College London
+    website: 'http://www.jasonmcewen.org/'
+    alias: jasonmcewen
+repository-code: 'https://github.com/astro-informatics/s2fft'
+url: 'https://astro-informatics.github.io/s2fft'
 license: MIT
 preferred-citation:
   type: article
@@ -58,11 +25,11 @@ preferred-citation:
   - family-names: Matthew A.
     given-names: Price
     affiliation: University College London
-    website: https://cosmomatt.github.io/
+    website: 'https://cosmomatt.github.io/'
   - family-names: Jason
     given-names: McEwen
-    orcid: https://orcid.org/0000-0002-5852-8890
-    website: http://www.jasonmcewen.org/
+    orcid: 'https://orcid.org/0000-0002-5852-8890'
+    website: 'http://www.jasonmcewen.org/'
   doi: 10.1016/j.jcp.2024.113109
   journal: Journal of Computational Physics
   month: 8
