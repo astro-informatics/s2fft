@@ -15,6 +15,7 @@ concurrency:
 jobs:
   update-citation-cff:
     name: Update CITATION.cff author list
+    runs-on: ubuntu-latest
 
     permissions:
       contents: read
