@@ -8,7 +8,7 @@ from update_citation_cff import generate_new_cff
 
 access_key = sys.argv[-1]
 
-git = github.Github(access_key)
+git = github.Github(auth=github.Auth.Token(access_key))
 
 branch_name = "mscroggs/testing"  # TODO: change to main
 
