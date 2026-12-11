@@ -4,7 +4,7 @@ on:
   push:
     branches:
       - main
-      - "mscroggs/CITATION.cff"  # TODO: remove this line once testing done
+      - "mscroggs/citation.cff"  # TODO: remove this line once testing done
 
 permissions: {}
 
