@@ -2,16 +2,17 @@
 
 import argparse
 import difflib
+import json
 from pathlib import Path
 
-import json
 import yaml
 
 
 def extract_cff_fields(person):
+    """Extract data for cff file from contributors list."""
     cff_person = {}
     if "name" not in person:
-        raise ValueError(f"Entry is missing key '{name}'")
+        raise ValueError("Entry is missing key 'name'")
     cff_person["given-names"] = " ".join(person["name"].strip().split(" ")[:-1])
     cff_person["family-names"] = person["name"].strip().split(" ")[-1]
 
@@ -34,11 +35,37 @@ def extract_cff_fields(person):
 
 
 def strip_and_filter_contributors(contributors):
+    """Parse all contributors."""
     return [
         extract_cff_fields(contributor)
         for contributor in contributors
         if "code" in contributor.get("contributions", ())
     ]
+
+
+def generate_new_cff(contributors_file_path, citation_file_path):
+    """Generate new yaml string."""
+    assert contributors_file_path.exists()
+    with open(contributors_file_path) as f:
+        contributors = json.load(f)["contributors"]
+    assert citation_file_path.exists()
+    with open(citation_file_path) as f:
+        citation = yaml.safe_load(f)
+    current_author_usernames = [
+        a["alias"].lower() for a in citation["authors"] if "alias" in a
+    ]
+    new_authors = [
+        a
+        for a in strip_and_filter_contributors(contributors)
+        if a["alias"].lower() not in current_author_usernames
+    ]
+    citation["authors"] += new_authors
+    comment = (
+        "# Author list automatically generated from .allcontributorsrc by running\n"
+        "#     python .scripts/update_citation.py\n"
+        "# Any manual updates to author list here may be overwritten\n"
+    )
+    return comment + yaml.dump(citation, sort_keys=False, allow_unicode=True, indent=2)
 
 
 if __name__ == "__main__":
@@ -66,26 +93,14 @@ if __name__ == "__main__":
             "and raise an error if so."
         ),
     )
+
     args = parser.parse_args()
-    assert args.contributors_file_path.exists()
-    with open(args.contributors_file_path, "r") as f:
-        contributors = json.load(f)["contributors"]
-    assert args.citation_file_path.exists()
-    with open(args.citation_file_path, "r") as f:
-        citation = yaml.safe_load(f)
-        f.seek(0)
-        original_citation_lines = f.readlines()
-    current_author_usernames = [a["alias"].lower() for a in citation["authors"] if "alias" in a]
-    new_authors = [a for a in strip_and_filter_contributors(contributors) if a["alias"].lower() not in current_author_usernames]
-    citation["authors"] += new_authors
-    comment = (
-        "# Author list automatically generated from .allcontributorsrc by running\n"
-        "#     python .scripts/update_citation.py\n"
-        "# Any manual updates to author list here may be overwritten\n"
-    )
-    yaml_string = yaml.dump(citation, sort_keys=False, allow_unicode=True, indent=2)
-    updated_citation_lines = (comment + yaml_string).splitlines(keepends=True)
+    yaml_string = generate_new_cff(args.contributors_file_path, args.citation_file_path)
+
     if args.check:
+        updated_citation_lines = yaml_string.splitlines(keepends=True)
+        with open(args.citation_file_path) as f:
+            original_citation_lines = f.readlines()
         citation_diff = "".join(
             difflib.unified_diff(
                 original_citation_lines,
@@ -102,4 +117,4 @@ if __name__ == "__main__":
             )
     else:
         with open(args.citation_file_path, "w") as f:
-            f.writelines(updated_citation_lines)
+            f.write(yaml_string)

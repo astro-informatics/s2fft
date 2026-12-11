@@ -47,13 +47,8 @@ jobs:
         fi >> $GITHUB_OUTPUT
       id: needs-update
 
-    - name: Test
-      run: echo "${{ steps.needs-update.outputs.changed }}"
-
-    - name: Test
-      run: echo "!!!"
-      if: steps.needs-update.outputs.changed == 'yes'
-
-    - name: Update CITATION.cff
-      run: python .scripts/update_citation_cff.py
+    - name: Push new CITATION.cff
+      run: |
+        cd .scripts
+        python .scripts/push_new_citation_cff.py ${{ secrets.GITHUB_TOKEN }}
       if: steps.needs-update.outputs.changed == 'yes'
