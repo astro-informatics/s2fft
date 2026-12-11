@@ -48,3 +48,7 @@ jobs:
     - name: Test
       run: echo "!!!"
       if: steps.needs-update.outputs.changed == 'yes'
+
+    - name: Update CITATION.cff
+      run: python .scripts/update_citation_cff.py
+      if: steps.needs-update.outputs.changed == 'yes'
