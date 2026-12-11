@@ -45,5 +45,5 @@ jobs:
       id: needs-update
 
     - name: Test
-      run: | echo "!!!"
+      run: echo "!!!"
       if: steps.needs-update.outputs.changed == 'yes'
