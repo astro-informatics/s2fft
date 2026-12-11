@@ -10,7 +10,7 @@ access_key = sys.argv[-1]
 
 git = github.Github(auth=github.Auth.Token(access_key))
 
-branch_name = "mscroggs/testing"  # TODO: change to main
+branch_name = "main"
 
 repo = git.get_repo("astro-informatics/s2fft")
 branch = repo.get_branch(branch_name)
