@@ -12,6 +12,7 @@ def quad_weights_transform(
     sampling: str = "mwss",
     spin: int = 0,
     nside: int | None = None,
+    n_gauss: int | None = None,
 ) -> np.ndarray:
     r"""
     Compute quadrature weights for :math:`\theta` and :math:`\phi`
@@ -23,10 +24,14 @@ def quad_weights_transform(
     Args:
         L: Harmonic band-limit.
         sampling: Sampling scheme. Supported sampling schemes include
-            {"mwss", "dh", "gl", "healpix", "cc", "f2"}.
+            {"mwss", "dh", "gl", "healpix", "cc", "f2", "octahedral",
+            "reduced_gaussian"}.
         spin: Harmonic spin.
         nside: HEALPix Nside resolution parameter. Only required
             if sampling="healpix".
+        n_gauss: Gaussian grid number :math:`N`, the number of
+            :math:`\theta` rings between a pole and the equator. Only required if
+            sampling="octahedral" or "reduced_gaussian".
 
     Raises:
         ValueError: Invalid sampling scheme.
@@ -60,12 +65,19 @@ def quad_weights_transform(
     elif sampling.lower() == "f2":
         return quad_weights_f2(L)
 
+    elif samples.is_reduced_gaussian(sampling):
+        return quad_weights_reduced_gaussian(sampling, n_gauss)
+
     else:
         raise ValueError(f"Sampling scheme sampling={sampling} not supported")
 
 
 def quad_weights(
-    L: int | None = None, sampling: str = "mw", spin: int = 0, nside: int | None = None
+    L: int | None = None,
+    sampling: str = "mw",
+    spin: int = 0,
+    nside: int | None = None,
+    n_gauss: int | None = None,
 ) -> np.ndarray:
     r"""
     Compute quadrature weights for :math:`\theta` and :math:`\phi`
@@ -74,10 +86,14 @@ def quad_weights(
     Args:
         L: Harmonic band-limit. Required if sampling not healpix.
         sampling: Sampling scheme. Supported sampling schemes include
-            {"mw", "mwss", "dh", "gl", "healpix", "cc", "f2"}.
+            {"mw", "mwss", "dh", "gl", "healpix", "cc", "f2", "octahedral",
+            "reduced_gaussian"}.
         spin: Harmonic spin.
         nside: HEALPix Nside resolution parameter. Only required
             if sampling="healpix".
+        n_gauss: Gaussian grid number :math:`N`, the number of
+            :math:`\theta` rings between a pole and the equator. Only required if
+            sampling="octahedral" or "reduced_gaussian".
 
     Raises:
         ValueError: Invalid sampling scheme.
@@ -107,6 +123,9 @@ def quad_weights(
 
     elif sampling.lower() == "healpix":
         return quad_weights_hp(nside)
+
+    elif samples.is_reduced_gaussian(sampling):
+        return quad_weights_reduced_gaussian(sampling, n_gauss)
 
     else:
         raise ValueError(f"Sampling scheme sampling={sampling} not implemented")
@@ -188,6 +207,27 @@ def quad_weights_gl(L: int) -> np.ndarray:
 
     """
     return quad_weights_gl_theta_only(L) * 2 * np.pi / samples.nphi_equiang(L, "gl")
+
+
+def quad_weights_reduced_gaussian(sampling: str, n_gauss: int) -> np.ndarray:
+    r"""
+    Compute quadrature weights for :math:`\theta` and :math:`\phi` integration on a
+    reduced Gaussian grid: on each ring, the Gauss-Legendre weight of the ring times
+    :math:`2\pi / n_{\phi}`, for the :math:`n_{\phi}` samples of the ring.
+
+    Args:
+        sampling (str): Sampling scheme, "octahedral" or "reduced_gaussian".
+
+        n_gauss (int): Gaussian grid number :math:`N`, the number of :math:`\theta`
+            rings between a pole and the equator.
+
+    Returns:
+        np.ndarray: Weights computed for each :math:`\theta` (weights are identical
+        as :math:`\phi` varies for given :math:`\theta`).
+
+    """
+    nphi = samples.nphi_reduced_gaussian(sampling, n_gauss)
+    return quad_weights_gl_theta_only(nphi.size) * 2 * np.pi / nphi
 
 
 def quad_weights_dh(L: int) -> np.ndarray:

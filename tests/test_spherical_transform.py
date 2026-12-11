@@ -281,11 +281,16 @@ def _risbo_planes(betas: np.ndarray, L: int) -> np.ndarray:
 
 
 def _real_spin_signal(
-    rng: np.random.Generator, L: int, spin: int, sampling: str, nside: int = None
+    rng: np.random.Generator,
+    L: int,
+    spin: int,
+    sampling: str,
+    nside: int = None,
+    n_gauss: int = None,
 ) -> tuple[np.ndarray, np.ndarray]:
     r"""
-    A real signal on the grid of `sampling` (and `nside`) and its spin-`spin`
-    coefficients.
+    A real signal on the grid of `sampling` (and `nside` or `n_gauss`) and its
+    spin-`spin` coefficients.
 
     The signal is :math:`f = \sin^{|s|}\theta\, h` with :math:`s` = `spin` and :math:`h`
     a real spin-0 signal of band-limit :math:`L - |s|`. Its :math:`m`-th Fourier row is
@@ -329,9 +334,15 @@ def _real_spin_signal(
     flm = (-1) ** spin * norm[:, None] * np.einsum("t,tlm,tm->lm", weights, d, ftm)
     flm[: abs(spin)] = 0
     flm[np.abs(m)[None, :] > np.arange(L)[:, None]] = 0
-    thetas = samples.thetas(L, sampling, nside)
+    thetas = samples.thetas(L, sampling, nside, n_gauss)
     if sampling == "healpix":
         rings = [samples.phis_ring(t, nside) for t in range(len(thetas))]
+        return np.concatenate(signal(thetas, rings)), flm
+    if samples.is_reduced_gaussian(sampling):
+        rings = [
+            samples.phis_ring_reduced_gaussian(t, sampling, n_gauss)
+            for t in range(len(thetas))
+        ]
         return np.concatenate(signal(thetas, rings)), flm
     rings = [samples.phis_equiang(L, sampling)] * len(thetas)
     return np.stack(signal(thetas, rings)), flm
@@ -468,6 +479,122 @@ def test_inverse_reality_spin(
     np.testing.assert_allclose(f_real, f, rtol=0, atol=1e-12)
 
 
+@pytest.mark.parametrize(
+    "sampling, n_gauss, L",
+    [
+        ("octahedral", 4, 8),
+        ("octahedral", 8, 8),
+        ("octahedral", 8, 10),
+        ("reduced_gaussian", 320, 8),
+    ],
+)
+@pytest.mark.parametrize("spin", [-2, 0, 1])
+def test_transform_reduced_gaussian_exact(
+    rng: np.random.Generator, sampling: str, n_gauss: int, L: int, spin: int
+):
+    # Every ring keeps all the orders |m| < L, and the 2N Gauss-Legendre rings integrate
+    # exactly to degree 4N - 1 >= 2L - 2, so both transforms are exact. These grids take
+    # the linear (O4, L=8), cubic (O8, L=8; N320, L=8) and quadratic (O8, L=10) rules of
+    # the per-ring cut-off.
+    assert np.all(samples.m_max_reduced_gaussian(L, sampling, n_gauss) == L - 1)
+    assert 2 * n_gauss >= L
+    f_check, flm_check = _real_spin_signal(rng, L, spin, sampling, n_gauss=n_gauss)
+    for reality in (False, True):
+        f = spherical.inverse(
+            flm_check,
+            L,
+            spin=spin,
+            sampling=sampling,
+            method="jax",
+            reality=reality,
+            n_gauss=n_gauss,
+        )
+        flm = spherical.forward(
+            f_check,
+            L,
+            spin=spin,
+            sampling=sampling,
+            method="jax",
+            reality=reality,
+            n_gauss=n_gauss,
+        )
+        np.testing.assert_allclose(f, f_check, rtol=0, atol=1e-12)
+        np.testing.assert_allclose(flm, flm_check, rtol=0, atol=1e-12)
+
+
+@pytest.mark.parametrize(
+    "sampling, n_gauss, L",
+    [
+        ("octahedral", 8, 16),
+        ("octahedral", 8, 11),
+        ("octahedral", 16, 16),
+        ("reduced_gaussian", 320, 9),
+    ],
+)
+@pytest.mark.parametrize("spin", [-2, 0, 1])
+def test_transform_reduced_gaussian_truncated(
+    rng: np.random.Generator, sampling: str, n_gauss: int, L: int, spin: int
+):
+    # Some rings drop orders |m| < L, as ectrans' cut-off wavenumbers do, so both
+    # transforms are checked against the same truncated operators, evaluated by direct
+    # sums over Risbo's Wigner-d: ring t keeps the orders |m| <= m_max[t] only. The
+    # grids take the linear (O8, L=16), quadratic (O8, L=11) and cubic (O16, L=16;
+    # N320, L=9) rules of the cut-off.
+    m_max = samples.m_max_reduced_gaussian(L, sampling, n_gauss)
+    assert np.any(m_max < L - 1)
+    m = np.arange(-(L - 1), L)
+    keep = np.abs(m)[None, :] <= m_max[:, None]
+    el = np.arange(L)[:, None]
+    flm_nonzero = (np.abs(m)[None, :] <= el) & (el >= abs(spin))
+    norm = np.sqrt((2 * np.arange(L) + 1) / (4 * np.pi))
+    nphi = samples.nphi_reduced_gaussian(sampling, n_gauss)
+    weights = np.polynomial.legendre.leggauss(2 * n_gauss)[1] * 2 * np.pi / nphi
+    thetas = samples.thetas(L, sampling, n_gauss=n_gauss)
+    rings = [
+        samples.phis_ring_reduced_gaussian(t, sampling, n_gauss)
+        for t in range(len(thetas))
+    ]
+    d = _risbo_planes(thetas, L)[..., L - 1 - spin]
+
+    # Inverse of random coefficients, which reach the dropped orders on every ring
+    flm = rng.standard_normal((L, 2 * L - 1)) + 1j * rng.standard_normal((L, 2 * L - 1))
+    flm *= flm_nonzero
+    ftm = (-1) ** spin * np.einsum("lm,l,tlm->tm", flm, norm, d) * keep
+    f_check = np.concatenate(
+        [np.exp(1j * np.outer(phis, m)) @ ftm[t] for t, phis in enumerate(rings)]
+    )
+    f = spherical.inverse_jax(flm, L, spin=spin, sampling=sampling, n_gauss=n_gauss)
+    np.testing.assert_allclose(f, f_check, rtol=0, atol=1e-12)
+
+    # Inverse of the coefficients of a real signal, with and without reality
+    _, flm = _real_spin_signal(rng, L, spin, sampling, n_gauss=n_gauss)
+    ftm = (-1) ** spin * np.einsum("lm,l,tlm->tm", flm, norm, d) * keep
+    f_check = np.concatenate(
+        [np.exp(1j * np.outer(phis, m)) @ ftm[t] for t, phis in enumerate(rings)]
+    )
+    for reality in (False, True):
+        f = spherical.inverse_jax(
+            flm, L, spin=spin, sampling=sampling, reality=reality, n_gauss=n_gauss
+        )
+        np.testing.assert_allclose(f, f_check, rtol=0, atol=1e-12)
+
+    # Forward of a random real signal, which reaches the dropped orders on every ring
+    f = rng.standard_normal(nphi.sum())
+    f_rings = np.split(f, np.cumsum(nphi)[:-1])
+    ftm = keep * np.stack(
+        [np.exp(-1j * np.outer(m, phis)) @ f_rings[t] for t, phis in enumerate(rings)]
+    )
+    flm_check = (
+        (-1) ** spin * norm[:, None] * np.einsum("t,tlm,tm->lm", weights, d, ftm)
+    )
+    flm_check *= flm_nonzero
+    for reality in (False, True):
+        flm = spherical.forward_jax(
+            f, L, spin=spin, sampling=sampling, reality=reality, n_gauss=n_gauss
+        )
+        np.testing.assert_allclose(flm, flm_check, rtol=0, atol=1e-12)
+
+
 @pytest.mark.parametrize("sampling", ["mw", "mwss", "gl"])
 def test_reality_vmap_over_mixed_spins(rng: np.random.Generator, sampling: str):
     # With reality=True the JAX transforms skip half recursion 0 at spin 0 only, by a
@@ -581,3 +708,25 @@ def test_sampling_exceptions(flm_generator):
 
     with pytest.raises(ValueError):
         spherical.forward(None, 0, 0, None, method="incorrect")
+
+
+def test_reduced_gaussian_exceptions():
+    L = 8
+    flm = np.zeros(samples.flm_shape(L), dtype=np.complex128)
+    f = np.zeros(samples.f_shape(L, "octahedral", n_gauss=8))
+
+    with pytest.raises(ValueError, match="does not support"):
+        spherical.inverse(flm, L, sampling="octahedral", method="numpy", n_gauss=8)
+
+    with pytest.raises(ValueError, match="does not support"):
+        spherical.forward(f, L, sampling="octahedral", method="jax_ssht", n_gauss=8)
+
+    with pytest.raises(NotImplementedError):
+        spherical.inverse(flm, L, sampling="octahedral", method="jax_cuda", n_gauss=8)
+
+    with pytest.raises(NotImplementedError):
+        spherical.forward(f, L, sampling="octahedral", method="jax_cuda", n_gauss=8)
+
+    # An O8 map passed as an O9 map
+    with pytest.raises(ValueError, match="samples"):
+        spherical.forward(f, L, sampling="octahedral", method="jax", n_gauss=9)

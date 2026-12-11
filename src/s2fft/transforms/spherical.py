@@ -17,6 +17,7 @@ from s2fft.utils import (
     resampling_jax,
     torch_wrapper,
 )
+from s2fft.utils import reduced_gaussian_ffts as rg
 from s2fft.utils.deprecation import (
     warn_precomps_deprecated,
     warn_spmd_deprecated,
@@ -35,6 +36,7 @@ def inverse(
     spmd: bool = False,
     L_lower: int = 0,
     _ssht_backend: int = 1,
+    n_gauss: int = None,
 ) -> np.ndarray:
     r"""
     Wrapper for the inverse spin-spherical harmonic transform.
@@ -47,7 +49,9 @@ def inverse(
         nside: HEALPix Nside resolution parameter. Only required
             if sampling="healpix".
         sampling: Sampling scheme. Supported sampling schemes include
-            {"mw", "mwss", "dh", "gl", "healpix", "cc", "f2"}.
+            {"mw", "mwss", "dh", "gl", "healpix", "cc", "f2", "octahedral",
+            "reduced_gaussian"}. The last two are not supported by the "numpy" method,
+            and their CUDA implementation ("jax_cuda") is coming soon.
         method: Execution mode in {"numpy", "jax", "jax_cuda",
             "jax_ssht", "jax_healpy"}.
         reality: Whether the signal on the sphere is real. If so,
@@ -65,9 +69,15 @@ def inverse(
         _ssht_backend: Whether to default to SSHT core
             (set to 0) recursions or pick up ducc0 (set to 1) accelerated experimental
             backend. Experimental, use with caution.
+        n_gauss: Gaussian grid number :math:`N`, the number of
+            :math:`\theta` rings between a pole and the equator. Only required if
+            sampling="octahedral" or "reduced_gaussian".
 
     Raises:
         ValueError: Transform method not recognised.
+
+        ValueError: Sampling "octahedral" or "reduced_gaussian" with method "numpy" or
+            "jax_ssht".
 
     Returns:
         Signal on the sphere.
@@ -79,10 +89,17 @@ def inverse(
         warn_precomps_deprecated()
     if method not in _inverse_functions:
         raise ValueError(f"Method {method} not recognised.")
+    if samples.is_reduced_gaussian(sampling) and method in ("numpy", "jax_ssht"):
+        raise ValueError(
+            f"Method {method} does not support sampling={sampling}, "
+            'use method "jax" or "torch".'
+        )
 
     inverse_kwargs = {"flm": flm, "L": L}
     if method in ("numpy", "jax", "jax_cuda", "torch"):
         inverse_kwargs.update(sampling=sampling, L_lower=L_lower)
+    if method in ("jax", "jax_cuda", "torch"):
+        inverse_kwargs["n_gauss"] = n_gauss
     if method == "jax_healpy":
         if sampling.lower() != "healpix":
             raise ValueError("Healpy only supports healpix sampling.")
@@ -204,7 +221,8 @@ def inverse_jax(
     precomps: list[jnp.ndarray] | None = None,
     spmd: bool = False,
     L_lower: int = 0,
-    use_healpix_custom_primitive: bool = False,
+    use_cuda_custom_primitive: bool = False,
+    n_gauss: int = None,
 ) -> jnp.ndarray:
     r"""
     Compute the inverse spin-spherical harmonic transform (JAX).
@@ -214,6 +232,19 @@ def inverse_jax(
     function is theoretically :math:`\mathcal{O}(L^2)`. This is a JAX implementation of
     :func:`~inverse_numpy`.
 
+    Warning:
+        On the reduced Gaussian grids ("octahedral", "reduced_gaussian") ring :math:`t`
+        takes only the orders :math:`|m| \leq` `m_max[t]` of
+        :func:`~s2fft.sampling.s2_samples.m_max_reduced_gaussian`, as ECMWF's ectrans
+        does, so the transform is exact only where `m_max[t]` = L - 1 on every ring.
+
+    Note:
+        On the two-core CPUs of the GitHub workflow runners, the concurrent ring FFTs
+        of the reduced Gaussian grids can occupy every thread of XLA's CPU thread pool
+        and deadlock, as in the Wigner transform on N320. Setting the environment
+        variable ``XLA_FLAGS=--xla_cpu_multi_thread_eigen=false`` before starting Python
+        avoids the deadlock.
+
     Args:
         flm: Spherical harmonic coefficients.
         L: Harmonic band-limit.
@@ -221,7 +252,8 @@ def inverse_jax(
         nside: HEALPix Nside resolution parameter. Only required
             if sampling="healpix".
         sampling: Sampling scheme. Supported sampling schemes include
-            {"mw", "mwss", "dh", "gl", "healpix", "cc", "f2"}.
+            {"mw", "mwss", "dh", "gl", "healpix", "cc", "f2", "octahedral",
+            "reduced_gaussian"}.
         reality: Whether the signal on the sphere is real. If so,
             conjugate symmetry is exploited to reduce computational costs.
         precomps: Deprecated and ignored, and passing it warns: the
@@ -233,10 +265,15 @@ def inverse_jax(
             runs on one device. It will be removed in a future release.
         L_lower: Harmonic lower-bound. Transform will only be computed
             for :math:`\texttt{L\_lower} \leq \ell < \texttt{L}`.
-        use_healpix_custom_primitive: Whether to use a custom CUDA
-            primitive for computing HEALPix fast Fourier transform when `sampling =
-            "healpix"` and running on a CUDA compatible GPU device. Using a custom
-            primitive reduces long compilation times when just-in-time compiling.
+        use_cuda_custom_primitive: Whether to use a custom CUDA
+            primitive for computing the fast Fourier transforms of the rings when
+            running on a CUDA compatible GPU device. Using a custom primitive reduces
+            long compilation times when just-in-time compiling. Implemented for
+            `sampling = "healpix"`, and coming soon for "octahedral" and
+            "reduced_gaussian".
+        n_gauss: Gaussian grid number :math:`N`, the number of
+            :math:`\theta` rings between a pole and the equator. Only required if
+            sampling="octahedral" or "reduced_gaussian".
 
     Returns:
         Signal on the sphere.
@@ -245,23 +282,42 @@ def inverse_jax(
         RuntimeError: If JAX's 64-bit floats are disabled (``jax_enable_x64``), which
             the Wigner-d recursion needs.
 
+        NotImplementedError: If `use_cuda_custom_primitive` is set with sampling
+            "octahedral" or "reduced_gaussian".
+
     """
     if spmd:
         warn_spmd_deprecated()
     if precomps is not None:
         warn_precomps_deprecated()
     return _inverse_jax(
-        flm, L, spin, nside, sampling, reality, L_lower, use_healpix_custom_primitive
+        flm,
+        L,
+        spin,
+        nside,
+        sampling,
+        reality,
+        L_lower,
+        use_cuda_custom_primitive,
+        n_gauss,
     )
 
 
-@partial(jit, static_argnums=(1, 3, 4, 5, 6, 7))
+@partial(jit, static_argnums=(1, 3, 4, 5, 6, 7, 8))
 def _inverse_jax(
-    flm, L, spin, nside, sampling, reality, L_lower, use_healpix_custom_primitive
+    flm,
+    L,
+    spin,
+    nside,
+    sampling,
+    reality,
+    L_lower,
+    use_cuda_custom_primitive,
+    n_gauss,
 ):
     """Implementation of :func:`inverse_jax`, jitted, without its deprecated arguments."""
     # Define latitudinal sample positions and Fourier offsets
-    thetas = samples.thetas(L, sampling, nside)
+    thetas = samples.thetas(L, sampling, nside, n_gauss)
     m_offset = samples.m_offset(L, sampling)
     m_start_ind = L - 1 if reality else 0
 
@@ -303,10 +359,17 @@ def _inverse_jax(
             jnp.flip(jnp.conj(ftm[:, L - 1 + m_offset + 1 :]), axis=-1)
         )
     if sampling.lower() == "healpix":
-        if use_healpix_custom_primitive:
+        if use_cuda_custom_primitive:
             return hp.healpix_ifft(ftm, L, nside, "cuda", reality)
         else:
             return hp.healpix_ifft(ftm, L, nside, "jax")
+    elif samples.is_reduced_gaussian(sampling):
+        if use_cuda_custom_primitive:
+            raise NotImplementedError(
+                f"The custom CUDA primitive for sampling={sampling} is coming soon."
+            )
+        f = rg.reduced_gaussian_ifft_jax(ftm, L, sampling, n_gauss)
+        return jnp.real(f) if reality else f
     else:
         ftm = jnp.conj(jnp.fft.ifftshift(ftm, axes=1))
         f = jnp.conj(jnp.fft.fft(ftm, axis=1, norm="backward"))
@@ -329,6 +392,7 @@ def forward(
     L_lower: int = 0,
     iter: int | None = None,
     _ssht_backend: int = 1,
+    n_gauss: int | None = None,
 ) -> np.ndarray:
     r"""
     Wrapper for the forward spin-spherical harmonic transform.
@@ -341,7 +405,9 @@ def forward(
         nside: HEALPix Nside resolution parameter. Only required
             if sampling="healpix".
         sampling: Sampling scheme. Supported sampling schemes include
-            {"mw", "mwss", "dh", "gl", "healpix", "cc", "f2"}.
+            {"mw", "mwss", "dh", "gl", "healpix", "cc", "f2", "octahedral",
+            "reduced_gaussian"}. The last two are not supported by the "numpy" method,
+            and their CUDA implementation ("jax_cuda") is coming soon.
         method: Execution mode in {"numpy", "jax", "jax_cuda",
             "jax_ssht", "jax_healpy"}.
         reality: Whether the signal on the sphere is real. If so,
@@ -366,9 +432,15 @@ def forward(
         _ssht_backend: Whether to default to SSHT core
             (set to 0) recursions or pick up ducc0 (set to 1) accelerated experimental
             backend. Experimental, use with caution.
+        n_gauss: Gaussian grid number :math:`N`, the number of
+            :math:`\theta` rings between a pole and the equator. Only required if
+            sampling="octahedral" or "reduced_gaussian".
 
     Raises:
         ValueError: Transform method not recognised.
+
+        ValueError: Sampling "octahedral" or "reduced_gaussian" with method "numpy" or
+            "jax_ssht".
 
     Returns:
         Spherical harmonic coefficients.
@@ -380,6 +452,11 @@ def forward(
         warn_precomps_deprecated()
     if method not in _forward_functions:
         raise ValueError(f"Method {method} not recognised.")
+    if samples.is_reduced_gaussian(sampling) and method in ("numpy", "jax_ssht"):
+        raise ValueError(
+            f"Method {method} does not support sampling={sampling}, "
+            'use method "jax" or "torch".'
+        )
 
     if iter is None:
         iter = 3 if sampling.lower() == "healpix" and method == "jax_healpy" else 0
@@ -387,6 +464,8 @@ def forward(
     forward_kwargs = {"f": f, "L": L}
     if method in ("numpy", "jax", "jax_cuda", "torch"):
         forward_kwargs.update(sampling=sampling, L_lower=L_lower)
+    if method in ("jax", "jax_cuda", "torch"):
+        forward_kwargs["n_gauss"] = n_gauss
     if method == "jax_healpy":
         if sampling.lower() != "healpix":
             raise ValueError("Healpy only supports healpix sampling.")
@@ -552,7 +631,8 @@ def forward_jax(
     precomps: list[jnp.ndarray] | None = None,
     spmd: bool = False,
     L_lower: int = 0,
-    use_healpix_custom_primitive: bool = False,
+    use_cuda_custom_primitive: bool = False,
+    n_gauss: int = None,
 ) -> jnp.ndarray:
     r"""
     Compute the forward spin-spherical harmonic transform (JAX).
@@ -562,6 +642,20 @@ def forward_jax(
     function is theoretically :math:`\mathcal{O}(L^2)`. This is a JAX implementation of
     :func:`~forward_numpy`.
 
+    Warning:
+        On the reduced Gaussian grids ("octahedral", "reduced_gaussian") ring :math:`t`
+        gives only the orders :math:`|m| \leq` `m_max[t]` of
+        :func:`~s2fft.sampling.s2_samples.m_max_reduced_gaussian`, as ECMWF's ectrans
+        does, so the transform is exact only where `m_max[t]` = L - 1 on every ring and
+        :math:`2N \geq L`.
+
+    Note:
+        On the two-core CPUs of the GitHub workflow runners, the concurrent ring FFTs
+        of the reduced Gaussian grids can occupy every thread of XLA's CPU thread pool
+        and deadlock, as in the Wigner transform on N320. Setting the environment
+        variable ``XLA_FLAGS=--xla_cpu_multi_thread_eigen=false`` before starting Python
+        avoids the deadlock.
+
     Args:
         f: Signal on the sphere
         L: Harmonic band-limit.
@@ -569,7 +663,8 @@ def forward_jax(
         nside: HEALPix Nside resolution parameter. Only required
             if sampling="healpix".
         sampling: Sampling scheme. Supported sampling schemes include
-            {"mw", "mwss", "dh", "gl", "healpix", "cc", "f2"}.
+            {"mw", "mwss", "dh", "gl", "healpix", "cc", "f2", "octahedral",
+            "reduced_gaussian"}.
         reality: Whether the signal on the sphere is real. If so,
             conjugate symmetry is exploited to reduce computational costs.
         precomps: Deprecated and ignored, and passing it warns: the recursions
@@ -580,10 +675,15 @@ def forward_jax(
             runs on one device. It will be removed in a future release.
         L_lower: Harmonic lower-bound. Transform will only be computed
             for :math:`\texttt{L\_lower} \leq \ell < \texttt{L}`.
-        use_healpix_custom_primitive: Whether to use a custom CUDA
-            primitive for computing HEALPix fast Fourier transform when `sampling =
-            "healpix"` and running on a CUDA compatible GPU device. Using a custom
-            primitive reduces long compilation times when just-in-time compiling.
+        use_cuda_custom_primitive: Whether to use a custom CUDA
+            primitive for computing the fast Fourier transforms of the rings when
+            running on a CUDA compatible GPU device. Using a custom primitive reduces
+            long compilation times when just-in-time compiling. Implemented for
+            `sampling = "healpix"`, and coming soon for "octahedral" and
+            "reduced_gaussian".
+        n_gauss: Gaussian grid number :math:`N`, the number of
+            :math:`\theta` rings between a pole and the equator. Only required if
+            sampling="octahedral" or "reduced_gaussian".
 
     Returns:
         Spherical harmonic coefficients
@@ -592,19 +692,38 @@ def forward_jax(
         RuntimeError: If JAX's 64-bit floats are disabled (``jax_enable_x64``), which
             the Wigner-d recursion needs.
 
+        NotImplementedError: If `use_cuda_custom_primitive` is set with sampling
+            "octahedral" or "reduced_gaussian".
+
     """
     if spmd:
         warn_spmd_deprecated()
     if precomps is not None:
         warn_precomps_deprecated()
     return _forward_jax(
-        f, L, spin, nside, sampling, reality, L_lower, use_healpix_custom_primitive
+        f,
+        L,
+        spin,
+        nside,
+        sampling,
+        reality,
+        L_lower,
+        use_cuda_custom_primitive,
+        n_gauss,
     )
 
 
-@partial(jit, static_argnums=(1, 3, 4, 5, 6, 7))
+@partial(jit, static_argnums=(1, 3, 4, 5, 6, 7, 8))
 def _forward_jax(
-    f, L, spin, nside, sampling, reality, L_lower, use_healpix_custom_primitive
+    f,
+    L,
+    spin,
+    nside,
+    sampling,
+    reality,
+    L_lower,
+    use_cuda_custom_primitive,
+    n_gauss,
 ):
     """Implementation of :func:`forward_jax`, jitted, without its deprecated arguments."""
     # Resample mw onto mwss and double resolution of both
@@ -615,19 +734,25 @@ def _forward_jax(
         f = resampling_jax.upsample_by_two_mwss(f, L, spin)
         thetas = samples.thetas(2 * L, sampling)
     else:
-        thetas = samples.thetas(L, sampling, nside)
+        thetas = samples.thetas(L, sampling, nside, n_gauss)
 
     # Define latitudinal sample positions and Fourier offsets
-    weights = quadrature_jax.quad_weights_transform(L, sampling, nside)
+    weights = quadrature_jax.quad_weights_transform(L, sampling, nside, n_gauss)
     m_offset = samples.m_offset(L, sampling)
     m_start_ind = L - 1 if reality else 0
 
     # Perform longitundal Fast Fourier Transforms
     if sampling.lower() == "healpix":
-        if use_healpix_custom_primitive:
+        if use_cuda_custom_primitive:
             ftm = hp.healpix_fft(f, L, nside, "cuda", reality)
         else:
             ftm = hp.healpix_fft(f, L, nside, "jax", reality)
+    elif samples.is_reduced_gaussian(sampling):
+        if use_cuda_custom_primitive:
+            raise NotImplementedError(
+                f"The custom CUDA primitive for sampling={sampling} is coming soon."
+            )
+        ftm = rg.reduced_gaussian_fft_jax(f, L, sampling, n_gauss)
     else:
         if reality:
             t = jnp.fft.rfft(jnp.real(f), axis=1, norm="backward")
@@ -707,7 +832,7 @@ forward_torch = torch_wrapper.wrap_as_torch_function(forward_jax)
 _inverse_functions = {
     "numpy": inverse_numpy,
     "jax": inverse_jax,
-    "jax_cuda": partial(inverse_jax, use_healpix_custom_primitive=True),
+    "jax_cuda": partial(inverse_jax, use_cuda_custom_primitive=True),
     "jax_ssht": c_sph.ssht_inverse,
     "jax_healpy": c_sph.healpy_inverse,
     "torch": inverse_torch,
@@ -716,7 +841,7 @@ _inverse_functions = {
 _forward_functions = {
     "numpy": forward_numpy,
     "jax": forward_jax,
-    "jax_cuda": partial(forward_jax, use_healpix_custom_primitive=True),
+    "jax_cuda": partial(forward_jax, use_cuda_custom_primitive=True),
     "jax_ssht": c_sph.ssht_forward,
     "jax_healpy": c_sph.healpy_forward,
     "torch": forward_torch,
