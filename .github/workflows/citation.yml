@@ -46,7 +46,7 @@ jobs:
       id: needs-update
 
     - name: Test
-      run: echo "${ steps.needs-update.outputs.changed }"
+      run: echo "${{ steps.needs-update.outputs.changed }}"
 
     - name: Test
       run: echo "!!!"
