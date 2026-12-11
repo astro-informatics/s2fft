@@ -26,7 +26,7 @@ def inverse_latitudinal_step(
     nside: int,
     sampling: str = "mw",
     reality: bool = False,
-    precomps: list = None,
+    precomps: list[np.ndarray] | None = None,
     L_lower: int = 0,
 ) -> np.ndarray:
     r"""
@@ -42,34 +42,25 @@ def inverse_latitudinal_step(
     simultaneously; facilitating GPU/TPU acceleration.
 
     Args:
-        flm (np.ndarray): Spherical harmonic coefficients.
-
-        beta (np.ndarray): Array of polar angles in radians.
-
-        L (int): Harmonic band-limit.
-
-        spin (int, optional): Harmonic spin. Defaults to 0.
-
-        nside (int, optional): HEALPix Nside resolution parameter.  Only required
-            if sampling="healpix".  Defaults to None.
-
-        sampling (str, optional): Sampling scheme.  Supported sampling schemes include
-            {"mw", "mwss", "dh", "gl", "healpix", "cc", "f2"}.  Defaults to "mw".
-
-        reality (bool, optional): Whether the signal on the sphere is real.  If so,
-            conjugate symmetry is exploited to reduce computational costs.  Defaults to
-            False.
-
-        precomps (List[np.ndarray], optional): Deprecated and ignored, and passing it
-            warns: the recursion evaluates its starting values and coefficients on the
-            fly, at a cost of :math:`\mathcal{O}(n_{\theta} L)`. It will be removed in a
+        flm: Spherical harmonic coefficients.
+        beta: Array of polar angles in radians.
+        L: Harmonic band-limit.
+        spin: Harmonic spin.
+        nside: HEALPix Nside resolution parameter. Only required
+            if sampling="healpix".
+        sampling: Sampling scheme. Supported sampling schemes include
+            {"mw", "mwss", "dh", "gl", "healpix", "cc", "f2"}.
+        reality: Whether the signal on the sphere is real. If so,
+            conjugate symmetry is exploited to reduce computational costs.
+        precomps: Deprecated and ignored, and passing it warns: the recursion
+            evaluates its starting values and coefficients on the fly, at a
+            cost of :math:`\mathcal{O}(n_{\theta} L)`. It will be removed in a
             future release.
-
-        L_lower (int, optional): Harmonic lower-bound. Transform will only be computed
-            for :math:`\texttt{L_lower} \leq \ell < \texttt{L}`. Defaults to 0.
+        L_lower: Harmonic lower-bound. Transform will only be computed
+            for :math:`\texttt{L\_lower} \leq \ell < \texttt{L}`.
 
     Returns:
-        np.ndarray: Coefficients ftm with indexing :math:`[\theta, m]`.
+        Coefficients ftm with indexing :math:`[\theta, m]`.
 
     """
     if precomps is not None:
@@ -107,7 +98,7 @@ def inverse_latitudinal_step_jax(
     nside: int,
     sampling: str = "mw",
     reality: bool = False,
-    precomps: list = None,
+    precomps: list[jnp.ndarray] | None = None,
     spmd: bool = False,
     L_lower: int = 0,
 ) -> jnp.ndarray:
@@ -124,38 +115,27 @@ def inverse_latitudinal_step_jax(
     simultaneously; facilitating GPU/TPU acceleration.
 
     Args:
-        flm (jnp.ndarray): Spherical harmonic coefficients.
-
-        beta (jnp.ndarray): Array of polar angles in radians.
-
-        L (int): Harmonic band-limit.
-
-        spin (int, optional): Harmonic spin. Defaults to 0.
-
-        nside (int, optional): HEALPix Nside resolution parameter.  Only required
-            if sampling="healpix".  Defaults to None.
-
-        sampling (str, optional): Sampling scheme.  Supported sampling schemes include
-            {"mw", "mwss", "dh", "gl", "healpix", "cc", "f2"}.  Defaults to "mw".
-
-        reality (bool, optional): Whether the signal on the sphere is real.  If so,
-            conjugate symmetry is exploited to reduce computational costs.  Defaults to
-            False.
-
-        precomps (List[np.ndarray], optional): Deprecated and ignored, and passing it
-            warns: the recursion evaluates its starting values and coefficients on the
-            fly, at a cost of :math:`\mathcal{O}(n_{\theta} L)`. It will be removed in a
-            future release.
-
-        spmd (bool, optional): Deprecated and ignored, and passing True warns: the
-            transform runs on one device. It will be removed in a future release.
-            Defaults to False.
-
-        L_lower (int, optional): Harmonic lower-bound. Transform will only be computed
-            for :math:`\texttt{L_lower} \leq \ell < \texttt{L}`. Defaults to 0.
+        flm: Spherical harmonic coefficients.
+        beta: Array of polar angles in radians.
+        L: Harmonic band-limit.
+        spin: Harmonic spin.
+        nside: HEALPix Nside resolution parameter. Only required
+            if sampling="healpix".
+        sampling: Sampling scheme. Supported sampling schemes include
+            {"mw", "mwss", "dh", "gl", "healpix", "cc", "f2"}.
+        reality: Whether the signal on the sphere is real. If so,
+            conjugate symmetry is exploited to reduce computational costs.
+        precomps: Deprecated and ignored, and passing it warns: the recursion
+            evaluates its starting values and coefficients on the fly, at a
+            cost of :math:`\mathcal{O}(n_{\theta} L)`. It will be removed in
+            a future release.
+        spmd: Deprecated and ignored, and passing True warns: the transform
+            runs on one device. It will be removed in a future release.
+        L_lower: Harmonic lower-bound. Transform will only be computed
+            for :math:`\texttt{L\_lower} \leq \ell < \texttt{L}`.
 
     Returns:
-        jnp.ndarray: Coefficients ftm with indexing :math:`[\theta, m]`.
+        Coefficients ftm with indexing :math:`[\theta, m]`.
 
     """
     if spmd:
@@ -252,7 +232,7 @@ def forward_latitudinal_step(
     nside: int,
     sampling: str = "mw",
     reality: bool = False,
-    precomps: list = None,
+    precomps: list[np.ndarray] | None = None,
     L_lower: int = 0,
 ) -> np.ndarray:
     r"""
@@ -268,34 +248,25 @@ def forward_latitudinal_step(
     simultaneously; facilitating GPU/TPU acceleration.
 
     Args:
-        ftm (np.ndarray): Intermediate coefficients with indexing :math:`[\theta, m]`.
-
-        beta (np.ndarray): Array of polar angles in radians.
-
-        L (int): Harmonic band-limit.
-
-        spin (int, optional): Harmonic spin. Defaults to 0.
-
-        nside (int, optional): HEALPix Nside resolution parameter.  Only required
-            if sampling="healpix".  Defaults to None.
-
-        sampling (str, optional): Sampling scheme.  Supported sampling schemes include
-            {"mw", "mwss", "dh", "gl", "healpix", "cc", "f2"}.  Defaults to "mw".
-
-        reality (bool, optional): Whether the signal on the sphere is real.  If so,
-            conjugate symmetry is exploited to reduce computational costs.  Defaults to
-            False.
-
-        precomps (List[np.ndarray], optional): Deprecated and ignored, and passing it
-            warns: the recursion evaluates its starting values and coefficients on the
-            fly, at a cost of :math:`\mathcal{O}(n_{\theta} L)`. It will be removed in a
-            future release.
-
-        L_lower (int, optional): Harmonic lower-bound. Transform will only be computed
-            for :math:`\texttt{L_lower} \leq \ell < \texttt{L}`. Defaults to 0.
+        ftm: Intermediate coefficients with indexing :math:`[\theta, m]`.
+        beta: Array of polar angles in radians.
+        L: Harmonic band-limit.
+        spin: Harmonic spin.
+        nside: HEALPix Nside resolution parameter. Only required
+            if sampling="healpix".
+        sampling: Sampling scheme. Supported sampling schemes include
+            {"mw", "mwss", "dh", "gl", "healpix", "cc", "f2"}.
+        reality: Whether the signal on the sphere is real. If so,
+            conjugate symmetry is exploited to reduce computational costs.
+        precomps: Deprecated and ignored, and passing it warns: the recursion
+            evaluates its starting values and coefficients on the fly, at a
+            cost of :math:`\mathcal{O}(n_{\theta} L)`. It will be removed in
+            a future release.
+        L_lower: Harmonic lower-bound. Transform will only be computed
+            for :math:`\texttt{L\_lower} \leq \ell < \texttt{L}`.
 
     Returns:
-        np.ndarray: Spherical harmonic coefficients.
+        Spherical harmonic coefficients.
 
     """
     if precomps is not None:
@@ -334,7 +305,7 @@ def forward_latitudinal_step_jax(
     nside: int,
     sampling: str = "mw",
     reality: bool = False,
-    precomps: list = None,
+    precomps: list[jnp.ndarray] | None = None,
     spmd: bool = False,
     L_lower: int = 0,
 ) -> jnp.ndarray:
@@ -351,38 +322,28 @@ def forward_latitudinal_step_jax(
     simultaneously; facilitating GPU/TPU acceleration.
 
     Args:
-        ftm (jnp.ndarray): Intermediate coefficients with indexing :math:`[\theta, m]`.
-
-        beta (jnp.ndarray): Array of polar angles in radians.
-
-        L (int): Harmonic band-limit.
-
-        spin (int, optional): Harmonic spin. Defaults to 0.
-
-        nside (int, optional): HEALPix Nside resolution parameter.  Only required
-            if sampling="healpix".  Defaults to None.
-
-        sampling (str, optional): Sampling scheme.  Supported sampling schemes include
-            {"mw", "mwss", "dh", "gl", "healpix", "cc", "f2"}.  Defaults to "mw".
-
-        reality (bool, optional): Whether the signal on the sphere is real.  If so,
-            conjugate symmetry is exploited to reduce computational costs.  Defaults to
+        ftm_in: Intermediate coefficients with indexing :math:`[\theta, m]`.
+        beta_in: Array of polar angles in radians.
+        L: Harmonic band-limit.
+        spin: Harmonic spin.
+        nside: HEALPix Nside resolution parameter. Only required
+            if sampling="healpix".
+        sampling: Sampling scheme. Supported sampling schemes include
+            {"mw", "mwss", "dh", "gl", "healpix", "cc", "f2"}.
+        reality: Whether the signal on the sphere is real. If so,
+            conjugate symmetry is exploited to reduce computational costs.
             False.
-
-        precomps (List[np.ndarray], optional): Deprecated and ignored, and passing it
-            warns: the recursion evaluates its starting values and coefficients on the
-            fly, at a cost of :math:`\mathcal{O}(n_{\theta} L)`. It will be removed in a
-            future release.
-
-        spmd (bool, optional): Deprecated and ignored, and passing True warns: the
-            transform runs on one device. It will be removed in a future release.
-            Defaults to False.
-
-        L_lower (int, optional): Harmonic lower-bound. Transform will only be computed
-            for :math:`\texttt{L_lower} \leq \ell < \texttt{L}`. Defaults to 0.
+        precomps: Deprecated and ignored, and passing it warns: the recursion
+            evaluates its starting values and coefficients on the fly, at a
+            cost of :math:`\mathcal{O}(n_{\theta} L)`. It will be removed in
+            a future release.
+        spmd: Deprecated and ignored, and passing True warns: the transform
+            runs on one device. It will be removed in a future release.
+        L_lower: Harmonic lower-bound. Transform will only be computed
+            for :math:`\texttt{L\_lower} \leq \ell < \texttt{L}`.
 
     Returns:
-        jnp.ndarray: Spherical harmonic coefficients.
+        Spherical harmonic coefficients.
 
     """
     if spmd:

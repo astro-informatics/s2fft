@@ -163,7 +163,8 @@
       "contributions": [
         "review",
         "security",
-        "infra"
+        "infra",
+        "doc"
       ]
     },
     {
@@ -191,6 +192,15 @@
       "name": "Mark Santos",
       "avatar_url": "https://avatars.githubusercontent.com/u/24554186?v=4",
       "profile": "https://www.markstudios.com",
+      "contributions": [
+        "doc"
+      ]
+    },
+    {
+      "login": "Muhtasim-Munif-Fahim",
+      "name": "Muhtasim Munif Fahim",
+      "avatar_url": "https://avatars.githubusercontent.com/u/204097607?v=4",
+      "profile": "http://fahim.bd",
       "contributions": [
         "doc"
       ]

@@ -91,7 +91,7 @@ def generate_precomputes(
     L: int,
     spin: int = 0,
     sampling: str = "mw",
-    nside: int = None,
+    nside: int | None = None,
     forward: bool = False,
     L_lower: int = 0,
 ) -> list[np.ndarray]:
@@ -108,24 +108,18 @@ def generate_precomputes(
     running sum.
 
     Args:
-        L (int): Harmonic band-limit.
-
-        spin (int, optional): Harmonic spin. Defaults to 0.
-
-        sampling (str, optional): Sampling scheme.  Supported sampling schemes include
-            {"mw", "mwss", "dh", "gl", "healpix", "cc", "f2"}.  Defaults to "mw".
-
-        nside (int, optional): HEALPix Nside resolution parameter.  Only required
-            if sampling="healpix".  Defaults to None.
-
-        forward (bool, optional): Whether to provide forward or inverse shift.
-            Defaults to False.
-
-        L_lower (int, optional): Harmonic lower-bound. Transform will only be computed
-            for :math:`\texttt{L_lower} \leq \ell < \texttt{L}`. Defaults to 0.
+        L: Harmonic band-limit.
+        spin: Harmonic spin.
+        sampling: Sampling scheme. Supported sampling schemes include
+            {"mw", "mwss", "dh", "gl", "healpix", "cc", "f2"}.
+        nside: HEALPix Nside resolution parameter. Only required
+            if sampling="healpix".
+        forward: Whether to provide forward or inverse shift.
+        L_lower: Harmonic lower-bound. Transform will only be computed
+            for :math:`\texttt{L\_lower} \leq \ell < \texttt{L}`.
 
     Returns:
-        List[np.ndarray]: List of precomputed coefficient arrays.
+        List of precomputed coefficient arrays.
 
     Note:
         TODO: this function should be optimised.
@@ -206,26 +200,19 @@ def generate_precomputes_jax(
     running sum.
 
     Args:
-        L (int): Harmonic band-limit.
-
-        spin (int, optional): Harmonic spin. Defaults to 0.
-
-        sampling (str, optional): Sampling scheme.  Supported sampling schemes include
-            {"mw", "mwss", "dh", "gl", "healpix", "cc", "f2"}.  Defaults to "mw".
-
-        nside (int, optional): HEALPix Nside resolution parameter.  Only required
-            if sampling="healpix".  Defaults to None.
-
-        forward (bool, optional): Whether to provide forward or inverse shift.
-            Defaults to False.
-
-        L_lower (int, optional): Harmonic lower-bound. Transform will only be computed
-            for :math:`\texttt{L_lower} \leq \ell < \texttt{L}`. Defaults to 0.
-
-        beta (jnp.ndarray): Array of polar angles in radians.
+        L: Harmonic band-limit.
+        spin: Harmonic spin.
+        sampling: Sampling scheme. Supported sampling schemes include
+            {"mw", "mwss", "dh", "gl", "healpix", "cc", "f2"}.
+        nside: HEALPix Nside resolution parameter. Only required
+            if sampling="healpix".
+        forward: Whether to provide forward or inverse shift.
+        L_lower: Harmonic lower-bound. Transform will only be computed
+            for :math:`\texttt{L\_lower} \leq \ell < \texttt{L}`.
+        beta: Array of polar angles in radians.
 
     Returns:
-        List[jnp.ndarray]: List of precomputed coefficient arrays.
+        List of precomputed coefficient arrays.
 
     """
     warn_precomps_deprecated("generate_precomputes_jax")
@@ -315,28 +302,20 @@ def generate_precomputes_wigner(
     release.
 
     Args:
-        L (int): Harmonic band-limit.
-
-        N (int): Azimuthal bandlimit
-
-        sampling (str, optional): Sampling scheme.  Supported sampling schemes include
-            {"mw", "mwss", "dh", "gl", "healpix", "cc", "f2"}.  Defaults to "mw".
-
-        nside (int, optional): HEALPix Nside resolution parameter.  Only required
-            if sampling="healpix".  Defaults to None.
-
-        forward (bool, optional): Whether to provide forward or inverse shift.
-            Defaults to False.
-
-        reality (bool, optional): Whether the signal on the sphere is real.  If so,
-            conjugate symmetry is exploited to reduce computational costs.  Defaults to
-            False.
-
-        L_lower (int, optional): Harmonic lower-bound. Transform will only be computed
-            for :math:`\texttt{L_lower} \leq \ell < \texttt{L}`. Defaults to 0.
+        L: Harmonic band-limit.
+        N: Azimuthal bandlimit
+        sampling: Sampling scheme. Supported sampling schemes include
+            {"mw", "mwss", "dh", "gl", "healpix", "cc", "f2"}.
+        nside: HEALPix Nside resolution parameter. Only required
+            if sampling="healpix".
+        forward: Whether to provide forward or inverse shift.
+        reality: Whether the signal on the sphere is real. If so,
+            conjugate symmetry is exploited to reduce computational costs.
+        L_lower: Harmonic lower-bound. Transform will only be computed
+            for :math:`\texttt{L\_lower} \leq \ell < \texttt{L}`.
 
     Returns:
-        List[List[np.ndarray]]: The five arrays of :func:`~generate_precomputes` for
+        The five arrays of :func:`~generate_precomputes` for
         each of the 2N-1 values of n, or N if ``reality`` is True.
 
     Note:
@@ -355,7 +334,7 @@ def generate_precomputes_wigner_jax(
     L: int,
     N: int,
     sampling: str = "mw",
-    nside: int = None,
+    nside: int | None = None,
     forward: bool = False,
     reality: bool = False,
     L_lower: int = 0,
@@ -372,28 +351,20 @@ def generate_precomputes_wigner_jax(
     release.
 
     Args:
-        L (int): Harmonic band-limit.
-
-        N (int): Azimuthal bandlimit
-
-        sampling (str, optional): Sampling scheme.  Supported sampling schemes include
-            {"mw", "mwss", "dh", "gl", "healpix", "cc", "f2"}.  Defaults to "mw".
-
-        nside (int, optional): HEALPix Nside resolution parameter.  Only required
-            if sampling="healpix".  Defaults to None.
-
-        forward (bool, optional): Whether to provide forward or inverse shift.
-            Defaults to False.
-
-        reality (bool, optional): Whether the signal on the sphere is real.  If so,
-            conjugate symmetry is exploited to reduce computational costs.  Defaults to
-            False.
-
-        L_lower (int, optional): Harmonic lower-bound. Transform will only be computed
-            for :math:`\texttt{L_lower} \leq \ell < \texttt{L}`. Defaults to 0.
+        L: Harmonic band-limit.
+        N: Azimuthal bandlimit
+        sampling: Sampling scheme. Supported sampling schemes include
+            {"mw", "mwss", "dh", "gl", "healpix", "cc", "f2"}.
+        nside: HEALPix Nside resolution parameter. Only required
+            if sampling="healpix".
+        forward: Whether to provide forward or inverse shift.
+        reality: Whether the signal on the sphere is real. If so,
+            conjugate symmetry is exploited to reduce computational costs.
+        L_lower: Harmonic lower-bound. Transform will only be computed
+            for :math:`\texttt{L\_lower} \leq \ell < \texttt{L}`.
 
     Returns:
-        List[jnp.ndarray]: The five arrays of :func:`~generate_precomputes_jax`, stacked
+        The five arrays of :func:`~generate_precomputes_jax`, stacked
         over n along a new leading axis: ``lrenorm`` and ``vsign`` for each of the 2N-1
         values of n (N if ``reality`` is True), and ``cpi``, ``cp2`` and ``indices``,
         which do not depend on n, once.
@@ -437,7 +408,10 @@ def _generate_precomputes_wigner_jax(L, N, sampling, nside, forward, reality, L_
 
 
 def compute_all_slices(
-    beta: np.ndarray, L: int, spin: int, precomps=None
+    beta: np.ndarray,
+    L: int,
+    spin: int,
+    precomps: list[np.ndarray] | None = None,
 ) -> np.ndarray:
     r"""
     Compute a particular slice :math:`m^{\prime}`, denoted `mm`,
@@ -471,19 +445,15 @@ def compute_all_slices(
     :math:`\sim 2(L + |m^\prime|)` operations.
 
     Args:
-        beta (np.ndarray): Array of polar angles in radians.
-
-        L (int): Harmonic band-limit.
-
-        spin (int, optional): Harmonic spin. Defaults to 0.
-
-        precomps (List[np.ndarray], optional): Deprecated and ignored, and passing it
-            warns: the recursion evaluates its starting values and coefficients on the
-            fly, at a cost of :math:`\mathcal{O}(n_{\theta} L)`. It will be removed in a
-            future release.
+        beta: Array of polar angles in radians.
+        L: Harmonic band-limit.
+        spin: Harmonic spin.
+        precomps: Deprecated and ignored, and passing it warns: the recursion evaluates
+            its starting values and coefficients on the fly, at a cost of
+            :math:`\mathcal{O}(n_{\theta} L)`. It will be removed in a future release.
 
     Returns:
-        np.ndarray: Wigner-d matrix mm slice of dimension :math:`[2L-1, n_{\theta}, n_{\ell}]`.
+        Wigner-d matrix mm slice of dimension :math:`[2L-1, n_{\theta}, n_{\ell}]`.
 
     """
     if precomps is not None:
@@ -515,7 +485,7 @@ def compute_all_slices_jax(
     sampling: str = "mw",
     forward: bool = False,
     nside: int = None,
-    precomps=None,
+    precomps: list[np.ndarray] | None = None,
 ) -> jnp.ndarray:
     r"""
     Compute a particular slice :math:`m^{\prime}`, denoted `mm`,
@@ -549,19 +519,15 @@ def compute_all_slices_jax(
     :math:`\sim 2(L + |m^\prime|)` operations.
 
     Args:
-        beta (jnp.ndarray): Array of polar angles in radians.
-
-        L (int): Harmonic band-limit.
-
-        spin (int, optional): Harmonic spin. Defaults to 0.
-
-        precomps (List[np.ndarray], optional): Deprecated and ignored, and passing it
-            warns: the recursion evaluates its starting values and coefficients on the
-            fly, at a cost of :math:`\mathcal{O}(n_{\theta} L)`. It will be removed in a
-            future release.
+        beta: Array of polar angles in radians.
+        L: Harmonic band-limit.
+        spin: Harmonic spin.
+        precomps: Deprecated and ignored, and passing it warns: the recursion evaluates
+            its starting values and coefficients on the fly, at a cost of
+            :math:`\mathcal{O}(n_{\theta} L)`. It will be removed in a future release.
 
     Returns:
-        jnp.ndarray: Wigner-d matrix mm slice of dimension :math:`[2L-1, n_{\theta}, n_{\ell}]`.
+        Wigner-d matrix mm slice of dimension :math:`[2L-1, n_{\theta}, n_{\ell}]`.
 
     Raises:
         RuntimeError: If JAX's 64-bit floats are disabled (``jax_enable_x64``).
