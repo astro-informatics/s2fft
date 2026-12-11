@@ -77,7 +77,7 @@ jobs:
         path: docs/_build/html/_colab_notebooks/*.ipynb
 
   # Colab opens notebooks only from a GitHub repository, not from the deployed site, so the
-  # generated notebooks are stated and commited to a branch colab-notebooks
+  # generated notebooks are staged and committed to a branch colab-notebooks
   # which the Open in Colab badges in the tutorials link to.
   publish-colab-notebooks:
     name: Publish Colab notebooks
