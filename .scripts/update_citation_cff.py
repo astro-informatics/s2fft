@@ -67,7 +67,6 @@ if __name__ == "__main__":
         ),
     )
     args = parser.parse_args()
-    print(args.contributors_file_path)
     assert args.contributors_file_path.exists()
     with open(args.contributors_file_path, "r") as f:
         contributors = json.load(f)["contributors"]
