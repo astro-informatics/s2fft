@@ -10,15 +10,17 @@ import yaml
 
 def extract_cff_fields(person):
     cff_person = {}
+    if "name" not in person:
+        raise ValueError(f"Entry is missing key '{name}'")
     cff_person["given-names"] = " ".join(person["name"].strip().split(" ")[:-1])
     cff_person["family-names"] = person["name"].strip().split(" ")[-1]
 
     # Required keys
     for cff_key, key in [
-        ("github-username", "login"),
+        ("alias", "login"),
     ]:
         if key not in person:
-            raise ValueError(f"Entry is missing key '{key}'")
+            raise ValueError(f"Entry for '{person['name']}' is missing key '{key}'")
         cff_person[cff_key] = person[key]
 
     # Optional keys
@@ -74,8 +76,8 @@ if __name__ == "__main__":
         citation = yaml.safe_load(f)
         f.seek(0)
         original_citation_lines = f.readlines()
-    current_author_usernames = [a["github-username"].lower() for a in citation["authors"]]
-    new_authors = [a for a in strip_and_filter_contributors(contributors) if a["github-username"].lower() not in current_author_usernames]
+    current_author_usernames = [a["alias"].lower() for a in citation["authors"] if "alias" in a]
+    new_authors = [a for a in strip_and_filter_contributors(contributors) if a["alias"].lower() not in current_author_usernames]
     citation["authors"] += new_authors
     comment = (
         "# Author list automatically generated from .allcontributorsrc by running\n"

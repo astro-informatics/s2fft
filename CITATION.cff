@@ -9,13 +9,13 @@ authors:
     family-names: Price
     affiliation: University College London
     website: 'https://cosmomatt.github.io/'
-    github-username: CosmoMatt
+    alias: CosmoMatt
   - given-names: Jason
     orcid: 'https://orcid.org/0000-0002-5852-8890'
     family-names: McEwen
     affiliation: University College London
     website: 'http://www.jasonmcewen.org/'
-    github-username: jasonmcewen
+    alias: jasonmcewen
 repository-code: 'https://github.com/astro-informatics/s2fft'
 url: 'https://astro-informatics.github.io/s2fft'
 license: MIT
