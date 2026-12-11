@@ -50,5 +50,5 @@ jobs:
     - name: Push new CITATION.cff
       run: |
         cd .scripts
-        python .scripts/push_new_citation_cff.py ${{ secrets.GITHUB_TOKEN }}
+        python push_new_citation_cff.py ${{ secrets.GITHUB_TOKEN }}
       if: steps.needs-update.outputs.changed == 'yes'
