@@ -39,7 +39,7 @@ jobs:
 
     - name: Check if citation file needs updating
       run: |
-        if [ `python .scripts/update_citation_cff.py --check` ]
+        if python .scripts/update_citation_cff.py --check
         then
           echo "changed=no"
         else
