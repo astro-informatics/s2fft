@@ -16,11 +16,11 @@ def inverse(
     flmn: np.ndarray,
     L: int,
     N: int,
-    nside: int = None,
+    nside: int | None = None,
     sampling: str = "mw",
     method: str = "numpy",
     reality: bool = False,
-    precomps: list = None,
+    precomps: list[np.ndarray] | None = None,
     L_lower: int = 0,
     _ssht_backend: int = 1,
     n_gauss: int = None,
@@ -41,41 +41,30 @@ def inverse(
     cases this approach may be desirable to mitigate e.g. memory i/o cost.
 
     Args:
-        flmn (np.ndarray): Wigner coefficients with shape :math:`[2N-1, L, 2L-1]`.
-
-        L (int): Harmonic band-limit.
-
-        N (int): Azimuthal band-limit.
-
-        nside (int, optional): HEALPix Nside resolution parameter.  Only required
-            if sampling="healpix".  Defaults to None.
-
-        sampling (str, optional): Sampling scheme.  Supported sampling schemes include
+        flmn: Wigner coefficients with shape :math:`[2N-1, L, 2L-1]`.
+        L: Harmonic band-limit.
+        N: Azimuthal band-limit. For high precision beyond :math:`N \approx 8`,
+            one should use `method="jax_ssht"`.
+        nside: HEALPix Nside resolution parameter. Only required
+            if sampling="healpix".
+        sampling: Sampling scheme. Supported sampling schemes include
             {"mw", "mwss", "dh", "gl", "healpix", "octahedral", "reduced_gaussian"}.
-            The last two are not supported by the "numpy" method.  Defaults to "mw".
-
-        method (str, optional): Execution mode in {"numpy", "jax", "jax_ssht"}.
-            Defaults to "numpy".
-
-        reality (bool, optional): Whether the signal on the sphere is real.  If so,
-            conjugate symmetry is exploited to reduce computational costs.  Defaults to
-            False.
-
-        precomps (List[np.ndarray]): Deprecated and ignored, and passing it warns: the
-            recursions evaluate their starting values and coefficients on the fly, so
-            arrays passed here have no effect, and gradients with respect to them are
-            zero. It will be removed in a future release.
-
-        L_lower (int, optional): Harmonic lower-bound. Transform will only be computed
-            for :math:`\texttt{L_lower} \leq \ell < \texttt{L}`. Defaults to 0.
-
-        _ssht_backend (int, optional, experimental): Whether to default to SSHT core
+            The last two are not supported by the "numpy" method.
+        method: Execution mode in {"numpy", "jax", "jax_ssht"}.
+        reality: Whether the signal on the sphere is real. If so,
+            conjugate symmetry is exploited to reduce computational costs.
+        precomps: Deprecated and ignored, and passing it warns: the recursions
+            evaluate their starting values and coefficients on the fly, so
+            arrays passed here have no effect, and gradients with respect to
+            them are zero. It will be removed in a future release.
+        L_lower: Harmonic lower-bound. Transform will only be computed
+            for :math:`\texttt{L\_lower} \leq \ell < \texttt{L}`.
+        _ssht_backend: Whether to default to SSHT core
             (set to 0) recursions or pick up ducc0 (set to 1) accelerated experimental
-            backend. Use with caution.
-
-        n_gauss (int, optional): Gaussian grid number, the number of :math:`\beta`
-            rings between a pole and the equator.  Only required if
-            sampling="octahedral" or "reduced_gaussian".  Defaults to None.
+            backend. Experimental, use with caution.
+        n_gauss: Gaussian grid number, the number of :math:`\beta`
+            rings between a pole and the equator. Only required if
+            sampling="octahedral" or "reduced_gaussian".
 
     Raises:
         ValueError: Transform method not recognised.
@@ -84,12 +73,12 @@ def inverse(
             "jax_ssht".
 
     Returns:
-        np.ndarray:  Signal on the on :math:`SO(3)` with shape :math:`[n_{\gamma},
+        Signal on the on :math:`SO(3)` with shape :math:`[n_{\gamma},
         n_{\beta}, n_{\alpha}]`, where :math:`n_\xi` denotes the number of samples for
         angle :math:`\xi`.
 
     Note:
-        [1] McEwen, Jason D. and Yves Wiaux. “A Novel Sampling Theorem on the Sphere.”
+        [1] McEwen, Jason D. and Yves Wiaux. "A Novel Sampling Theorem on the Sphere."
             IEEE Transactions on Signal Processing 59 (2011): 5876-5887.
 
     """
@@ -130,10 +119,10 @@ def inverse_numpy(
     flmn: np.ndarray,
     L: int,
     N: int,
-    nside: int = None,
+    nside: int | None = None,
     sampling: str = "mw",
     reality: bool = False,
-    precomps: list = None,
+    precomps: list[np.ndarray] | None = None,
     L_lower: int = 0,
 ) -> np.ndarray:
     r"""
@@ -151,32 +140,25 @@ def inverse_numpy(
     :math:`\alpha` with :math:`\phi`.
 
     Args:
-        flmn (np.ndarray): Wigner coefficients with shape :math:`[2N-1, L, 2L-1]`.
-
-        L (int): Harmonic band-limit.
-
-        N (int): Azimuthal band-limit.
-
-        nside (int, optional): HEALPix Nside resolution parameter.  Only required
-            if sampling="healpix".  Defaults to None.
-
-        sampling (str, optional): Sampling scheme.  Supported sampling schemes include
-            {"mw", "mwss", "dh", "gl", "healpix"}.  Defaults to "mw".
-
-        reality (bool, optional): Whether the signal on the sphere is real.  If so,
-            conjugate symmetry is exploited to reduce computational costs.  Defaults to
-            False.
-
-        precomps (List[np.ndarray]): Deprecated and ignored, and passing it warns: the
-            recursions evaluate their starting values and coefficients on the fly, so
-            arrays passed here have no effect, and gradients with respect to them are
-            zero. It will be removed in a future release.
-
-        L_lower (int, optional): Harmonic lower-bound. Transform will only be computed
-            for :math:`\texttt{L_lower} \leq \ell < \texttt{L}`. Defaults to 0.
+        flmn: Wigner coefficients with shape :math:`[2N-1, L, 2L-1]`.
+        L: Harmonic band-limit.
+        N: Azimuthal band-limit. Recursive transform will have lower precision
+            beyond :math:`N \approx 8`.
+        nside: HEALPix Nside resolution parameter. Only required
+            if sampling="healpix".
+        sampling: Sampling scheme. Supported sampling schemes include
+            {"mw", "mwss", "dh", "gl", "healpix"}.
+        reality: Whether the signal on the sphere is real. If so,
+            conjugate symmetry is exploited to reduce computational costs.
+        precomps: Deprecated and ignored, and passing it warns: the recursions
+            evaluate their starting values and coefficients on the fly, so
+            arrays passed here have no effect, and gradients with respect to
+            them are zero. It will be removed in a future release.
+        L_lower: Harmonic lower-bound. Transform will only be computed
+            for :math:`\texttt{L\_lower} \leq \ell < \texttt{L}`.
 
     Returns:
-        np.ndarray: Signal on the sphere.
+        Signal on the sphere.
 
     """
     if precomps is not None:
@@ -218,10 +200,10 @@ def inverse_jax(
     flmn: jnp.ndarray,
     L: int,
     N: int,
-    nside: int = None,
+    nside: int | None = None,
     sampling: str = "mw",
     reality: bool = False,
-    precomps: list = None,
+    precomps: list[jnp.ndarray] | None = None,
     L_lower: int = 0,
     n_gauss: int = None,
 ) -> jnp.ndarray:
@@ -240,37 +222,28 @@ def inverse_jax(
     :math:`\alpha` with :math:`\phi`.
 
     Args:
-        flmn (jnp.ndarray): Wigner coefficients with shape :math:`[2N-1, L, 2L-1]`.
-
-        L (int): Harmonic band-limit.
-
-        N (int): Azimuthal band-limit.
-
-        nside (int, optional): HEALPix Nside resolution parameter.  Only required
-            if sampling="healpix".  Defaults to None.
-
-        sampling (str, optional): Sampling scheme.  Supported sampling schemes include
+        flmn: Wigner coefficients with shape :math:`[2N-1, L, 2L-1]`.
+        L: Harmonic band-limit.
+        N: Azimuthal band-limit. Recursive transform will have lower precision
+            beyond :math:`N \approx 8`.
+        nside: HEALPix Nside resolution parameter. Only required
+            if sampling="healpix".
+        sampling: Sampling scheme. Supported sampling schemes include
             {"mw", "mwss", "dh", "gl", "healpix", "octahedral", "reduced_gaussian"}.
-            Defaults to "mw".
-
-        reality (bool, optional): Whether the signal on the sphere is real.  If so,
-            conjugate symmetry is exploited to reduce computational costs.  Defaults to
-            False.
-
-        precomps (List[jnp.ndarray]): Deprecated and ignored, and passing it warns: the
-            recursions evaluate their starting values and coefficients on the fly, so
-            arrays passed here have no effect, and gradients with respect to them are
-            zero. It will be removed in a future release.
-
-        L_lower (int, optional): Harmonic lower-bound. Transform will only be computed
-            for :math:`\texttt{L_lower} \leq \ell < \texttt{L}`. Defaults to 0.
-
-        n_gauss (int, optional): Gaussian grid number, the number of :math:`\beta`
-            rings between a pole and the equator.  Only required if
-            sampling="octahedral" or "reduced_gaussian".  Defaults to None.
+        reality: Whether the signal on the sphere is real. If so,
+            conjugate symmetry is exploited to reduce computational costs.
+        precomps: Deprecated and ignored, and passing it warns: the recursions
+            evaluate their starting values and coefficients on the fly, so
+            arrays passed here have no effect, and gradients with respect to
+            them are zero. It will be removed in a future release.
+        L_lower: Harmonic lower-bound. Transform will only be computed
+            for :math:`\texttt{L\_lower} \leq \ell < \texttt{L}`.
+        n_gauss: Gaussian grid number, the number of :math:`\beta`
+            rings between a pole and the equator. Only required if
+            sampling="octahedral" or "reduced_gaussian".
 
     Returns:
-        jnp.ndarray: Signal on the sphere.
+        Signal on the sphere.
 
     """
     if precomps is not None:
@@ -335,31 +308,24 @@ def inverse_jax_ssht(
     SSHT C package.
 
     Args:
-        flmn (jnp.ndarray): Wigner coefficients with shape :math:`[2N-1, L, 2L-1]`.
-
-        L (int): Harmonic band-limit.
-
-        N (int): Azimuthal band-limit.
-
-        L_lower (int, optional): Harmonic lower-bound. Transform will only be computed
-            for :math:`\texttt{L_lower} \leq \ell < \texttt{L}`. Defaults to 0.
-
-        sampling (str, optional): Sampling scheme.  Supported sampling schemes include
-            {"mw", "mwss", "dh", "gl"}.  Defaults to "mw".
-
-        reality (bool, optional): Whether the signal on the sphere is real.  If so,
-            conjugate symmetry is exploited to reduce computational costs.  Defaults to
-            False.
-
-        _ssht_backend (int, optional, experimental): Whether to default to SSHT core
+        flmn: Wigner coefficients with shape :math:`[2N-1, L, 2L-1]`.
+        L: Harmonic band-limit.
+        N: Azimuthal band-limit.
+        L_lower: Harmonic lower-bound. Transform will only be computed
+            for :math:`\texttt{L\_lower} \leq \ell < \texttt{L}`.
+        sampling: Sampling scheme. Supported sampling schemes include
+            {"mw", "mwss", "dh", "gl"}.
+        reality: Whether the signal on the sphere is real. If so,
+            conjugate symmetry is exploited to reduce computational costs.
+        _ssht_backend: Whether to default to SSHT core
             (set to 0) recursions or pick up ducc0 (set to 1) accelerated experimental
-            backend. Use with caution.
+            backend. Experimental, use with caution.
 
     Returns:
-        np.ndarray: Signal on the sphere.
+        Signal on the sphere.
 
     Note:
-        [1] McEwen, Jason D. and Yves Wiaux. “A Novel Sampling Theorem on the Sphere.”
+        [1] McEwen, Jason D. and Yves Wiaux. "A Novel Sampling Theorem on the Sphere."
             IEEE Transactions on Signal Processing 59 (2011): 5876-5887.
 
     """
@@ -372,11 +338,11 @@ def forward(
     f: np.ndarray,
     L: int,
     N: int,
-    nside: int = None,
+    nside: int | None = None,
     sampling: str = "mw",
     method: str = "numpy",
     reality: bool = False,
-    precomps: list = None,
+    precomps: list[np.ndarray] | None = None,
     L_lower: int = 0,
     _ssht_backend: int = 1,
     n_gauss: int = None,
@@ -397,43 +363,31 @@ def forward(
     approach may be desirable to mitigate e.g. memory i/o cost.
 
     Args:
-        f (np.ndarray): Signal on the on :math:`SO(3)` with shape
+        f: Signal on the on :math:`SO(3)` with shape
             :math:`[n_{\gamma}, n_{\beta}, n_{\alpha}]`, where :math:`n_\xi` denotes the
             number of samples for angle :math:`\xi`.
-
-        L (int): Harmonic band-limit.
-
-        N (int): Azimuthal band-limit.
-
-        nside (int, optional): HEALPix Nside resolution parameter.  Only required
-            if sampling="healpix".  Defaults to None.
-
-        sampling (str, optional): Sampling scheme.  Supported sampling schemes include
+        L: Harmonic band-limit.
+        N: Azimuthal band-limit.
+        nside: HEALPix Nside resolution parameter. Only required
+            if sampling="healpix".
+        sampling: Sampling scheme. Supported sampling schemes include
             {"mw", "mwss", "dh", "gl", "healpix", "octahedral", "reduced_gaussian"}.
-            The last two are not supported by the "numpy" method.  Defaults to "mw".
-
-        method (str, optional): Execution mode in {"numpy", "jax", "jax_ssht"}.
-            Defaults to "numpy".
-
-        reality (bool, optional): Whether the signal on the sphere is real.  If so,
-            conjugate symmetry is exploited to reduce computational costs.  Defaults to
-            False.
-
-        precomps (List[np.ndarray]): Deprecated and ignored, and passing it warns: the
-            recursions evaluate their starting values and coefficients on the fly, so
-            arrays passed here have no effect, and gradients with respect to them are
-            zero. It will be removed in a future release.
-
-        L_lower (int, optional): Harmonic lower-bound. Transform will only be computed
-            for :math:`\texttt{L_lower} \leq \ell < \texttt{L}`. Defaults to 0.
-
-        _ssht_backend (int, optional, experimental): Whether to default to SSHT core
+            The last two are not supported by the "numpy" method.
+        method: Execution mode in {"numpy", "jax", "jax_ssht"}.
+        reality: Whether the signal on the sphere is real. If so,
+            conjugate symmetry is exploited to reduce computational costs.
+        precomps: Deprecated and ignored, and passing it warns: the recursions
+            evaluate their starting values and coefficients on the fly, so
+            arrays passed here have no effect, and gradients with respect to
+            them are zero. It will be removed in a future release.
+        L_lower: Harmonic lower-bound. Transform will only be computed
+            for :math:`\texttt{L\_lower} \leq \ell < \texttt{L}`.
+        _ssht_backend: Whether to default to SSHT core
             (set to 0) recursions or pick up ducc0 (set to 1) accelerated experimental
-            backend. Use with caution.
-
-        n_gauss (int, optional): Gaussian grid number, the number of :math:`\beta`
-            rings between a pole and the equator.  Only required if
-            sampling="octahedral" or "reduced_gaussian".  Defaults to None.
+            backend. Experimental, use with caution.
+        n_gauss: Gaussian grid number, the number of :math:`\beta`
+            rings between a pole and the equator. Only required if
+            sampling="octahedral" or "reduced_gaussian".
 
     Raises:
         ValueError: Transform method not recognised.
@@ -442,7 +396,7 @@ def forward(
             "jax_ssht".
 
     Returns:
-        np.ndarray: Wigner coefficients `flmn` with shape :math:`[2N-1, L, 2L-1]`.
+        Wigner coefficients `flmn` with shape :math:`[2N-1, L, 2L-1]`.
 
     Note:
         [1] McEwen, Jason D. and Yves Wiaux. “A Novel Sampling Theorem on the Sphere.”
@@ -486,10 +440,10 @@ def forward_numpy(
     f: np.ndarray,
     L: int,
     N: int,
-    nside: int = None,
+    nside: int | None = None,
     sampling: str = "mw",
     reality: bool = False,
-    precomps: list = None,
+    precomps: list[np.ndarray] | None = None,
     L_lower: int = 0,
 ) -> np.ndarray:
     r"""
@@ -507,34 +461,26 @@ def forward_numpy(
     :math:`\alpha` with :math:`\phi`.
 
     Args:
-        f (np.ndarray): Signal on the on :math:`SO(3)` with shape
+        f: Signal on the on :math:`SO(3)` with shape
             :math:`[n_{\gamma}, n_{\beta}, n_{\alpha}]`, where :math:`n_\xi` denotes the
             number of samples for angle :math:`\xi`.
-
-        L (int): Harmonic band-limit.
-
-        N (int): Azimuthal band-limit.
-
-        nside (int, optional): HEALPix Nside resolution parameter.  Only required
-            if sampling="healpix".  Defaults to None.
-
-        sampling (str, optional): Sampling scheme.  Supported sampling schemes include
-            {"mw", "mwss", "dh", "gl", "healpix"}.  Defaults to "mw".
-
-        reality (bool, optional): Whether the signal on the sphere is real.  If so,
-            conjugate symmetry is exploited to reduce computational costs.  Defaults to
-            False.
-
-        precomps (List[np.ndarray]): Deprecated and ignored, and passing it warns: the
-            recursions evaluate their starting values and coefficients on the fly, so
-            arrays passed here have no effect, and gradients with respect to them are
-            zero. It will be removed in a future release.
-
-        L_lower (int, optional): Harmonic lower-bound. Transform will only be computed
-            for :math:`\texttt{L_lower} \leq \ell < \texttt{L}`. Defaults to 0.
+        L: Harmonic band-limit.
+        N: Azimuthal band-limit.
+        nside: HEALPix Nside resolution parameter. Only required
+            if sampling="healpix".
+        sampling: Sampling scheme. Supported sampling schemes include
+            {"mw", "mwss", "dh", "gl", "healpix"}.
+        reality: Whether the signal on the sphere is real. If so,
+            conjugate symmetry is exploited to reduce computational costs.
+        precomps: Deprecated and ignored, and passing it warns: the recursions
+            evaluate their starting values and coefficients on the fly, so
+            arrays passed here have no effect, and gradients with respect to
+            them are zero. It will be removed in a future release.
+        L_lower: Harmonic lower-bound. Transform will only be computed
+            for :math:`\texttt{L\_lower} \leq \ell < \texttt{L}`.
 
     Returns:
-        np.ndarray: Wigner coefficients `flmn` with shape :math:`[2N-1, L, 2L-1]`.
+        Wigner coefficients `flmn` with shape :math:`[2N-1, L, 2L-1]`.
 
     """
     if precomps is not None:
@@ -580,10 +526,10 @@ def forward_jax(
     f: jnp.ndarray,
     L: int,
     N: int,
-    nside: int = None,
+    nside: int | None = None,
     sampling: str = "mw",
     reality: bool = False,
-    precomps: list = None,
+    precomps: list[jnp.ndarray] | None = None,
     L_lower: int = 0,
     n_gauss: int = None,
 ) -> jnp.ndarray:
@@ -602,39 +548,29 @@ def forward_jax(
     :math:`\alpha` with :math:`\phi`.
 
     Args:
-        f (jnp.ndarray): Signal on the on :math:`SO(3)` with shape
+        f: Signal on the on :math:`SO(3)` with shape
             :math:`[n_{\gamma}, n_{\beta}, n_{\alpha}]`, where :math:`n_\xi` denotes the
             number of samples for angle :math:`\xi`.
-
-        L (int): Harmonic band-limit.
-
-        N (int): Azimuthal band-limit.
-
-        nside (int, optional): HEALPix Nside resolution parameter.  Only required
-            if sampling="healpix".  Defaults to None.
-
-        sampling (str, optional): Sampling scheme.  Supported sampling schemes include
+        L: Harmonic band-limit.
+        N: Azimuthal band-limit.
+        nside: HEALPix Nside resolution parameter. Only required
+            if sampling="healpix".
+        sampling: Sampling scheme. Supported sampling schemes include
             {"mw", "mwss", "dh", "gl", "healpix", "octahedral", "reduced_gaussian"}.
-            Defaults to "mw".
-
-        reality (bool, optional): Whether the signal on the sphere is real.  If so,
-            conjugate symmetry is exploited to reduce computational costs.  Defaults to
-            False.
-
-        precomps (List[jnp.ndarray]): Deprecated and ignored, and passing it warns: the
-            recursions evaluate their starting values and coefficients on the fly, so
-            arrays passed here have no effect, and gradients with respect to them are
-            zero. It will be removed in a future release.
-
-        L_lower (int, optional): Harmonic lower-bound. Transform will only be computed
-            for :math:`\texttt{L_lower} \leq \ell < \texttt{L}`. Defaults to 0.
-
-        n_gauss (int, optional): Gaussian grid number, the number of :math:`\beta`
-            rings between a pole and the equator.  Only required if
-            sampling="octahedral" or "reduced_gaussian".  Defaults to None.
+        reality: Whether the signal on the sphere is real. If so,
+            conjugate symmetry is exploited to reduce computational costs.
+        precomps: Deprecated and ignored, and passing it warns: the recursions
+            evaluate their starting values and coefficients on the fly, so
+            arrays passed here have no effect, and gradients with respect to
+            them are zero. It will be removed in a future release.
+        L_lower: Harmonic lower-bound. Transform will only be computed
+            for :math:`\texttt{L\_lower} \leq \ell < \texttt{L}`.
+        n_gauss: Gaussian grid number, the number of :math:`\beta`
+            rings between a pole and the equator. Only required if
+            sampling="octahedral" or "reduced_gaussian".
 
     Returns:
-        jnp.ndarray: Wigner coefficients `flmn` with shape :math:`[2N-1, L, 2L-1]`.
+        Wigner coefficients `flmn` with shape :math:`[2N-1, L, 2L-1]`.
 
     """
     if precomps is not None:
@@ -714,30 +650,23 @@ def forward_jax_ssht(
     SSHT C package.
 
     Args:
-        f (jnp.ndarray): Signal on the on :math:`SO(3)` with shape
+        f: Signal on the on :math:`SO(3)` with shape
             :math:`[n_{\gamma}, n_{\beta}, n_{\alpha}]`, where :math:`n_\xi` denotes the
             number of samples for angle :math:`\xi`.
-
-        L (int): Harmonic band-limit.
-
-        N (int): Azimuthal band-limit.
-
-        L_lower (int, optional): Harmonic lower-bound. Transform will only be computed
-            for :math:`\texttt{L_lower} \leq \ell < \texttt{L}`. Defaults to 0.
-
-        sampling (str, optional): Sampling scheme.  Supported sampling schemes include
-            {"mw", "mwss", "dh", "gl"}.  Defaults to "mw".
-
-        reality (bool, optional): Whether the signal on the sphere is real.  If so,
-            conjugate symmetry is exploited to reduce computational costs.  Defaults to
-            False.
-
-        _ssht_backend (int, optional, experimental): Whether to default to SSHT core
+        L: Harmonic band-limit.
+        N: Azimuthal band-limit.
+        L_lower: Harmonic lower-bound. Transform will only be computed
+            for :math:`\texttt{L\_lower} \leq \ell < \texttt{L}`.
+        sampling: Sampling scheme. Supported sampling schemes include
+            {"mw", "mwss", "dh", "gl"}.
+        reality: Whether the signal on the sphere is real. If so,
+            conjugate symmetry is exploited to reduce computational costs.
+        _ssht_backend: Whether to default to SSHT core
             (set to 0) recursions or pick up ducc0 (set to 1) accelerated experimental
-            backend. Use with caution.
+            backend. Experimental, use with caution.
 
     Returns:
-        jnp.ndarray: Wigner coefficients `flmn` with shape :math:`[2N-1, L, 2L-1]`.
+        Wigner coefficients `flmn` with shape :math:`[2N-1, L, 2L-1]`.
 
     Note:
         [1] McEwen, Jason D. and Yves Wiaux. “A Novel Sampling Theorem on the Sphere.”

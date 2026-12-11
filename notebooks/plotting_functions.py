@@ -24,17 +24,12 @@ def plot_sphere(
     Plots signal (f) on the sphere using PyVista.
 
     Args:
-        f (np.ndarray): Signal on the sphere.
-
-        L (int): Harmonic band-limit.
-
-        sampling (str, optional): Sampling scheme.  Supported sampling schemes include
-            {"mw", "mwss", "dh"}. Defaults to "mw".
-
-        cmap (str, optional): Colour map to plot data with. Defaults to "inferno".
-
-        isnotebook (bool, optional): Whether to render as an embedded interative image
-            in a Jupyter notebook environment. Defaults to False.
+        f: Signal on the sphere.
+        L: Harmonic band-limit.
+        sampling: Sampling scheme. Supported sampling schemes include {"mw", "mwss", "dh"}.
+        cmap: Colour map to plot data with.
+        isnotebook: Whether to render as an embedded interative image
+            in a Jupyter notebook environment.
 
     Note:
         TODO: Add support for healpix sampling.

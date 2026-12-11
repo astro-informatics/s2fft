@@ -28,11 +28,11 @@ def inverse(
     flm: np.ndarray,
     L: int,
     spin: int = 0,
-    nside: int = None,
+    nside: int | None = None,
     sampling: str = "mw",
     method: str = "numpy",
     reality: bool = False,
-    precomps: list = None,
+    precomps: list[np.ndarray] | None = None,
     spmd: bool = False,
     L_lower: int = 0,
     _ssht_backend: int = 1,
@@ -42,47 +42,36 @@ def inverse(
     Wrapper for the inverse spin-spherical harmonic transform.
 
     Args:
-        flm (np.ndarray): Spherical harmonic coefficients.
-
-        L (int): Harmonic band-limit.
-
-        spin (int, optional): Harmonic spin. Defaults to 0.
-
-        nside (int, optional): HEALPix Nside resolution parameter.  Only required
-            if sampling="healpix".  Defaults to None.
-
-        sampling (str, optional): Sampling scheme.  Supported sampling schemes include
+        flm: Spherical harmonic coefficients.
+        L: Harmonic band-limit.
+        spin: Harmonic spin. Ignored when :code:`method == "jax_healpy"`, which
+            only computes scalar (spin 0) transforms.
+        nside: HEALPix Nside resolution parameter. Only required
+            if sampling="healpix".
+        sampling: Sampling scheme. Supported sampling schemes include
             {"mw", "mwss", "dh", "gl", "healpix", "cc", "f2", "octahedral",
-            "reduced_gaussian"}.  The last two are not supported by the "numpy" method,
-            and their CUDA implementation ("jax_cuda") is coming soon.  Defaults to
-            "mw".
-
-        method (str, optional): Execution mode in {"numpy", "jax", "jax_cuda",
-            "jax_ssht", "jax_healpy"}. Defaults to "numpy".
-
-        reality (bool, optional): Whether the signal on the sphere is real.  If so,
-            conjugate symmetry is exploited to reduce computational costs.  Defaults to
-            False.
-
-        precomps (List[np.ndarray]): Deprecated and ignored, and passing it warns: the
-            recursions evaluate their starting values and coefficients on the fly, so
-            arrays passed here have no effect, and gradients with respect to them are
-            zero. It will be removed in a future release.
-
-        spmd (bool, optional): Deprecated and ignored, and passing True warns: the
-            transform runs on one device. It will be removed in a future release.
-            Defaults to False.
-
-        L_lower (int, optional): Harmonic lower-bound. Transform will only be computed
-            for :math:`\texttt{L_lower} \leq \ell < \texttt{L}`. Defaults to 0.
-
-        _ssht_backend (int, optional, experimental): Whether to default to SSHT core
+            "reduced_gaussian"}. The last two are not supported by the "numpy" method,
+            and their CUDA implementation ("jax_cuda") is coming soon.
+        method: Execution mode in {"numpy", "jax", "jax_cuda",
+            "jax_ssht", "jax_healpy"}.
+        reality: Whether the signal on the sphere is real. If so,
+            conjugate symmetry is exploited to reduce computational costs.
+            Ignored when :code:`method == "jax_healpy"`, as healpy only
+            transforms real signals, so the signal is always treated as real.
+        precomps: Deprecated and ignored, and passing it warns: the recursions
+            evaluate their starting values and coefficients on the fly, so
+            arrays passed here have no effect, and gradients with respect to
+            them are zero. It will be removed in a future release.
+        spmd: Deprecated and ignored, and passing True warns: the transform
+           runs on one device. It will be removed in a future release.
+        L_lower: Harmonic lower-bound. Transform will only be computed
+            for :math:`\texttt{L\_lower} \leq \ell < \texttt{L}`.
+        _ssht_backend: Whether to default to SSHT core
             (set to 0) recursions or pick up ducc0 (set to 1) accelerated experimental
-            backend. Use with caution.
-
-        n_gauss (int, optional): Gaussian grid number :math:`N`, the number of
-            :math:`\theta` rings between a pole and the equator.  Only required if
-            sampling="octahedral" or "reduced_gaussian".  Defaults to None.
+            backend. Experimental, use with caution.
+        n_gauss: Gaussian grid number :math:`N`, the number of
+            :math:`\theta` rings between a pole and the equator. Only required if
+            sampling="octahedral" or "reduced_gaussian".
 
     Raises:
         ValueError: Transform method not recognised.
@@ -91,7 +80,7 @@ def inverse(
             "jax_ssht".
 
     Returns:
-        np.ndarray: Signal on the sphere.
+        Signal on the sphere.
 
     """
     if spmd:
@@ -131,10 +120,10 @@ def inverse_numpy(
     flm: np.ndarray,
     L: int,
     spin: int = 0,
-    nside: int = None,
+    nside: int | None = None,
     sampling: str = "mw",
     reality: bool = False,
-    precomps: list = None,
+    precomps: list[np.ndarray] | None = None,
     L_lower: int = 0,
 ) -> np.ndarray:
     r"""
@@ -145,32 +134,24 @@ def inverse_numpy(
     function is theoretically :math:`\mathcal{O}(L^2)`.
 
     Args:
-        flm (np.ndarray): Spherical harmonic coefficients.
-
-        L (int): Harmonic band-limit.
-
-        spin (int, optional): Harmonic spin. Defaults to 0.
-
-        nside (int, optional): HEALPix Nside resolution parameter.  Only required
-            if sampling="healpix".  Defaults to None.
-
-        sampling (str, optional): Sampling scheme.  Supported sampling schemes include
-            {"mw", "mwss", "dh", "gl", "healpix", "cc", "f2"}.  Defaults to "mw".
-
-        reality (bool, optional): Whether the signal on the sphere is real.  If so,
-            conjugate symmetry is exploited to reduce computational costs.  Defaults to
-            False.
-
-        precomps (List[np.ndarray]): Deprecated and ignored, and passing it warns: the
-            recursions evaluate their starting values and coefficients on the fly, so
-            arrays passed here have no effect, and gradients with respect to them are
-            zero. It will be removed in a future release.
-
-        L_lower (int, optional): Harmonic lower-bound. Transform will only be computed
-            for :math:`\texttt{L_lower} \leq \ell < \texttt{L}`. Defaults to 0.
+        flm: Spherical harmonic coefficients.
+        L: Harmonic band-limit.
+        spin: Harmonic spin.
+        nside: HEALPix Nside resolution parameter. Only required
+            if sampling="healpix".
+        sampling: Sampling scheme. Supported sampling schemes include
+            {"mw", "mwss", "dh", "gl", "healpix", "cc", "f2"}.
+        reality: Whether the signal on the sphere is real. If so,
+            conjugate symmetry is exploited to reduce computational costs.
+        precomps: Deprecated and ignored, and passing it warns: the recursions
+            evaluate their starting values and coefficients on the fly, so
+            arrays passed here have no effect, and gradients with respect to
+            them are zero. It will be removed in a future release.
+        L_lower: Harmonic lower-bound. Transform will only be computed
+            for :math:`\texttt{L\_lower} \leq \ell < \texttt{L}`.
 
     Returns:
-        np.ndarray: Signal on the sphere.
+        Signal on the sphere.
 
     """
     if precomps is not None:
@@ -234,10 +215,10 @@ def inverse_jax(
     flm: jnp.ndarray,
     L: int,
     spin: int = 0,
-    nside: int = None,
+    nside: int | None = None,
     sampling: str = "mw",
     reality: bool = False,
-    precomps: list = None,
+    precomps: list[jnp.ndarray] | None = None,
     spmd: bool = False,
     L_lower: int = 0,
     use_cuda_custom_primitive: bool = False,
@@ -265,48 +246,37 @@ def inverse_jax(
         avoids the deadlock.
 
     Args:
-        flm (jnp.ndarray): Spherical harmonic coefficients.
-
-        L (int): Harmonic band-limit.
-
-        spin (int, optional): Harmonic spin. Defaults to 0.
-
-        nside (int, optional): HEALPix Nside resolution parameter.  Only required
-            if sampling="healpix".  Defaults to None.
-
-        sampling (str, optional): Sampling scheme.  Supported sampling schemes include
+        flm: Spherical harmonic coefficients.
+        L: Harmonic band-limit.
+        spin: Harmonic spin.
+        nside: HEALPix Nside resolution parameter. Only required
+            if sampling="healpix".
+        sampling: Sampling scheme. Supported sampling schemes include
             {"mw", "mwss", "dh", "gl", "healpix", "cc", "f2", "octahedral",
-            "reduced_gaussian"}.  Defaults to "mw".
-
-        reality (bool, optional): Whether the signal on the sphere is real.  If so,
-            conjugate symmetry is exploited to reduce computational costs.  Defaults to
-            False.
-
-        precomps (List[jnp.ndarray]): Deprecated and ignored, and passing it warns: the
-            recursions evaluate their starting values and coefficients on the fly, so
-            arrays passed here have no effect, and gradients with respect to them are
-            zero. It will be removed in a future release.
-
-        spmd (bool, optional): Deprecated and ignored, and passing True warns: the
-            transform runs on one device. It will be removed in a future release.
-            Defaults to False.
-
-        L_lower (int, optional): Harmonic lower-bound. Transform will only be computed
-            for :math:`\texttt{L_lower} \leq \ell < \texttt{L}`. Defaults to 0.
-
-        use_cuda_custom_primitive (bool, optional): Whether to use a custom CUDA
+            "reduced_gaussian"}.
+        reality: Whether the signal on the sphere is real. If so,
+            conjugate symmetry is exploited to reduce computational costs.
+        precomps: Deprecated and ignored, and passing it warns: the
+            recursions evaluate their starting values and coefficients
+            on the fly, so arrays passed here have no effect, and
+            gradients with respect to them are  zero. It will be removed
+            in a future release.
+        spmd: Deprecated and ignored, and passing True warns: the transform
+            runs on one device. It will be removed in a future release.
+        L_lower: Harmonic lower-bound. Transform will only be computed
+            for :math:`\texttt{L\_lower} \leq \ell < \texttt{L}`.
+        use_cuda_custom_primitive: Whether to use a custom CUDA
             primitive for computing the fast Fourier transforms of the rings when
             running on a CUDA compatible GPU device. Using a custom primitive reduces
             long compilation times when just-in-time compiling. Implemented for
             `sampling = "healpix"`, and coming soon for "octahedral" and
-            "reduced_gaussian". Defaults to `False`.
-
-        n_gauss (int, optional): Gaussian grid number :math:`N`, the number of
-            :math:`\theta` rings between a pole and the equator.  Only required if
-            sampling="octahedral" or "reduced_gaussian".  Defaults to None.
+            "reduced_gaussian".
+        n_gauss: Gaussian grid number :math:`N`, the number of
+            :math:`\theta` rings between a pole and the equator. Only required if
+            sampling="octahedral" or "reduced_gaussian".
 
     Returns:
-        jnp.ndarray: Signal on the sphere.
+        Signal on the sphere.
 
     Raises:
         RuntimeError: If JAX's 64-bit floats are disabled (``jax_enable_x64``), which
@@ -417,7 +387,7 @@ def forward(
     sampling: str = "mw",
     method: str = "numpy",
     reality: bool = False,
-    precomps: list | None = None,
+    precomps: list[np.ndarray] | None = None,
     spmd: bool = False,
     L_lower: int = 0,
     iter: int | None = None,
@@ -428,55 +398,43 @@ def forward(
     Wrapper for the forward spin-spherical harmonic transform.
 
     Args:
-        f (np.ndarray): Signal on the sphere.
-
-        L (int): Harmonic band-limit.
-
-        spin (int, optional): Harmonic spin. Defaults to 0.
-
-        nside (int, optional): HEALPix Nside resolution parameter.  Only required
-            if sampling="healpix".  Defaults to None.
-
-        sampling (str, optional): Sampling scheme.  Supported sampling schemes include
+        f: Signal on the sphere.
+        L: Harmonic band-limit.
+        spin: Harmonic spin. Ignored when :code:`method == "jax_healpy"`,
+            which only computes scalar (spin 0) transforms.
+        nside: HEALPix Nside resolution parameter. Only required
+            if sampling="healpix".
+        sampling: Sampling scheme. Supported sampling schemes include
             {"mw", "mwss", "dh", "gl", "healpix", "cc", "f2", "octahedral",
-            "reduced_gaussian"}.  The last two are not supported by the "numpy" method,
-            and their CUDA implementation ("jax_cuda") is coming soon.  Defaults to
-            "mw".
-
-        method (str, optional): Execution mode in {"numpy", "jax", "jax_cuda",
-            jax_ssht", "jax_healpy"}. Defaults to "numpy".
-
-        reality (bool, optional): Whether the signal on the sphere is real.  If so,
-            conjugate symmetry is exploited to reduce computational costs.  Defaults to
-            False.
-
-        precomps (List[np.ndarray]): Deprecated and ignored, and passing it warns: the
-            recursions evaluate their starting values and coefficients on the fly, so
-            arrays passed here have no effect, and gradients with respect to them are
+            "reduced_gaussian"}. The last two are not supported by the "numpy" method,
+            and their CUDA implementation ("jax_cuda") is coming soon.
+        method: Execution mode in {"numpy", "jax", "jax_cuda",
+            "jax_ssht", "jax_healpy"}.
+        reality: Whether the signal on the sphere is real. If so,
+            conjugate symmetry is exploited to reduce computational costs.
+            Ignored when :code:`method == "jax_healpy"`, as healpy only
+            transforms real signals, so the signal is always treated as real.
+        precomps: Deprecated and ignored, and passing it warns: the recursions
+            evaluate their starting values and coefficients on the fly, so arrays
+            passed here have no effect, and gradients with respect to them are
             zero. It will be removed in a future release.
-
-        spmd (bool, optional): Deprecated and ignored, and passing True warns: the
-            transform runs on one device. It will be removed in a future release.
-            Defaults to False.
-
-        L_lower (int, optional): Harmonic lower-bound. Transform will only be computed
-            for :math:`\texttt{L_lower} \leq \ell < \texttt{L}`. Defaults to 0.
-
-        iter (int, optional): Number of iterative refinement iterations to use to
+        spmd: Deprecated and ignored, and passing True warns: the transform
+            runs on one device. It will be removed in a future release.
+        L_lower: Harmonic lower-bound. Transform will only be computed
+            for :math:`\texttt{L\_lower} \leq \ell < \texttt{L}`.
+        iter: Number of iterative refinement iterations to use to
             improve accuracy of forward transform (as an inverse of inverse transform).
             Primarily of use with HEALPix sampling for which there is not a sampling
             theorem, and round-tripping through the forward and inverse transforms will
             introduce an error. If set to `None`, the default, 3 iterations will be used
             if :code:`sampling == "healpix"` and :code:`method == "jax_healpy"` and zero
             otherwise. Not used for `jax_ssht` method.
-
-        _ssht_backend (int, optional, experimental): Whether to default to SSHT core
+        _ssht_backend: Whether to default to SSHT core
             (set to 0) recursions or pick up ducc0 (set to 1) accelerated experimental
-            backend. Use with caution.
-
-        n_gauss (int, optional): Gaussian grid number :math:`N`, the number of
-            :math:`\theta` rings between a pole and the equator.  Only required if
-            sampling="octahedral" or "reduced_gaussian".  Defaults to None.
+            backend. Experimental, use with caution.
+        n_gauss: Gaussian grid number :math:`N`, the number of
+            :math:`\theta` rings between a pole and the equator. Only required if
+            sampling="octahedral" or "reduced_gaussian".
 
     Raises:
         ValueError: Transform method not recognised.
@@ -485,7 +443,7 @@ def forward(
             "jax_ssht".
 
     Returns:
-        np.ndarray: Spherical harmonic coefficients.
+        Spherical harmonic coefficients.
 
     """
     if spmd:
@@ -539,10 +497,10 @@ def forward_numpy(
     f: np.ndarray,
     L: int,
     spin: int = 0,
-    nside: int = None,
+    nside: int | None = None,
     sampling: str = "mw",
     reality: bool = False,
-    precomps: list = None,
+    precomps: list[np.ndarray] | None = None,
     L_lower: int = 0,
 ) -> np.ndarray:
     r"""
@@ -553,32 +511,24 @@ def forward_numpy(
     function is theoretically :math:`\mathcal{O}(L^2)`.
 
     Args:
-        f (np.ndarray): Signal on the sphere
-
-        L (int): Harmonic band-limit.
-
-        spin (int, optional): Harmonic spin. Defaults to 0.
-
-        nside (int, optional): HEALPix Nside resolution parameter.  Only required
-            if sampling="healpix".  Defaults to None.
-
-        sampling (str, optional): Sampling scheme.  Supported sampling schemes include
-            {"mw", "mwss", "dh", "gl", "healpix", "cc", "f2"}.  Defaults to "mw".
-
-        reality (bool, optional): Whether the signal on the sphere is real.  If so,
-            conjugate symmetry is exploited to reduce computational costs.  Defaults to
-            False.
-
-        precomps (List[np.ndarray]): Deprecated and ignored, and passing it warns: the
-            recursions evaluate their starting values and coefficients on the fly, so
-            arrays passed here have no effect, and gradients with respect to them are
-            zero. It will be removed in a future release.
-
-        L_lower (int, optional): Harmonic lower-bound. Transform will only be computed
-            for :math:`\texttt{L_lower} \leq \ell < \texttt{L}`. Defaults to 0.
+        f: Signal on the sphere
+        L: Harmonic band-limit.
+        spin: Harmonic spin.
+        nside: HEALPix Nside resolution parameter. Only required
+            if sampling="healpix".
+        sampling: Sampling scheme. Supported sampling schemes include
+            {"mw", "mwss", "dh", "gl", "healpix", "cc", "f2"}.
+        reality: Whether the signal on the sphere is real. If so,
+            conjugate symmetry is exploited to reduce computational costs.
+        precomps: Deprecated and ignored, and passing it warns: the recursions
+            evaluate their starting values and coefficients on the fly, so
+            arrays passed here have no effect, and gradients with respect
+            to them are zero. It will be removed in a future release.
+        L_lower: Harmonic lower-bound. Transform will only be computed
+            for :math:`\texttt{L\_lower} \leq \ell < \texttt{L}`.
 
     Returns:
-        np.ndarray: Spherical harmonic coefficients
+        Spherical harmonic coefficients
 
     """
     if precomps is not None:
@@ -675,10 +625,10 @@ def forward_jax(
     f: jnp.ndarray,
     L: int,
     spin: int = 0,
-    nside: int = None,
+    nside: int | None = None,
     sampling: str = "mw",
     reality: bool = False,
-    precomps: list = None,
+    precomps: list[jnp.ndarray] | None = None,
     spmd: bool = False,
     L_lower: int = 0,
     use_cuda_custom_primitive: bool = False,
@@ -707,48 +657,36 @@ def forward_jax(
         avoids the deadlock.
 
     Args:
-        f (jnp.ndarray): Signal on the sphere
-
-        L (int): Harmonic band-limit.
-
-        spin (int, optional): Harmonic spin. Defaults to 0.
-
-        nside (int, optional): HEALPix Nside resolution parameter.  Only required
-            if sampling="healpix".  Defaults to None.
-
-        sampling (str, optional): Sampling scheme.  Supported sampling schemes include
+        f: Signal on the sphere
+        L: Harmonic band-limit.
+        spin: Harmonic spin.
+        nside: HEALPix Nside resolution parameter. Only required
+            if sampling="healpix".
+        sampling: Sampling scheme. Supported sampling schemes include
             {"mw", "mwss", "dh", "gl", "healpix", "cc", "f2", "octahedral",
-            "reduced_gaussian"}.  Defaults to "mw".
-
-        reality (bool, optional): Whether the signal on the sphere is real.  If so,
-            conjugate symmetry is exploited to reduce computational costs.  Defaults to
-            False.
-
-        precomps (List[jnp.ndarray]): Deprecated and ignored, and passing it warns: the
-            recursions evaluate their starting values and coefficients on the fly, so
-            arrays passed here have no effect, and gradients with respect to them are
-            zero. It will be removed in a future release.
-
-        spmd (bool, optional): Deprecated and ignored, and passing True warns: the
-            transform runs on one device. It will be removed in a future release.
-            Defaults to False.
-
-        L_lower (int, optional): Harmonic lower-bound. Transform will only be computed
-            for :math:`\texttt{L_lower} \leq \ell < \texttt{L}`. Defaults to 0.
-
-        use_cuda_custom_primitive (bool, optional): Whether to use a custom CUDA
+            "reduced_gaussian"}.
+        reality: Whether the signal on the sphere is real. If so,
+            conjugate symmetry is exploited to reduce computational costs.
+        precomps: Deprecated and ignored, and passing it warns: the recursions
+            evaluate their starting values and coefficients on the fly, so
+            arrays passed here have no effect, and gradients with respect to
+            them are zero. It will be removed in a future release.
+        spmd: Deprecated and ignored, and passing True warns: the transform
+            runs on one device. It will be removed in a future release.
+        L_lower: Harmonic lower-bound. Transform will only be computed
+            for :math:`\texttt{L\_lower} \leq \ell < \texttt{L}`.
+        use_cuda_custom_primitive: Whether to use a custom CUDA
             primitive for computing the fast Fourier transforms of the rings when
             running on a CUDA compatible GPU device. Using a custom primitive reduces
             long compilation times when just-in-time compiling. Implemented for
             `sampling = "healpix"`, and coming soon for "octahedral" and
-            "reduced_gaussian". Defaults to `False`.
-
-        n_gauss (int, optional): Gaussian grid number :math:`N`, the number of
-            :math:`\theta` rings between a pole and the equator.  Only required if
-            sampling="octahedral" or "reduced_gaussian".  Defaults to None.
+            "reduced_gaussian".
+        n_gauss: Gaussian grid number :math:`N`, the number of
+            :math:`\theta` rings between a pole and the equator. Only required if
+            sampling="octahedral" or "reduced_gaussian".
 
     Returns:
-        jnp.ndarray: Spherical harmonic coefficients
+        Spherical harmonic coefficients
 
     Raises:
         RuntimeError: If JAX's 64-bit floats are disabled (``jax_enable_x64``), which

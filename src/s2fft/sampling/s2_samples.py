@@ -4,39 +4,34 @@ from s2fft.sampling.reduced_gaussian_tables import CLASSIC_NPHI_NORTH
 
 
 def ntheta(
-    L: int = None, sampling: str = "mw", nside: int = None, n_gauss: int = None
+    L: int | None = None,
+    sampling: str = "mw",
+    nside: int | None = None,
+    n_gauss: int | None = None,
 ) -> int:
     r"""
     Number of :math:`\theta` samples for sampling scheme at specified resolution.
 
     Args:
-        L (int, optional): Harmonic band-limit.  Required if sampling not healpix.
-            Defaults to None.
-
-        sampling (str, optional): Sampling scheme.  Supported sampling schemes include
+        L: Harmonic band-limit. Required if sampling not healpix.
+        sampling: Sampling scheme. Supported sampling schemes include
             {"mw", "mwss", "dh", "gl", "healpix", "cc", "f2", "octahedral",
-            "reduced_gaussian"}.  Defaults to "mw".
-
-        nside (int, optional): HEALPix Nside resolution parameter.  Only required
-            if sampling="healpix".  Defaults to None.
-
-        n_gauss (int, optional): Gaussian grid number :math:`N`, the number of
-            :math:`\theta` rings between a pole and the equator.  Only required if
-            sampling="octahedral" or "reduced_gaussian".  Defaults to None.
+            "reduced_gaussian"}.
+        nside: HEALPix Nside resolution parameter. Only required
+            if sampling="healpix".
+        n_gauss: Gaussian grid number :math:`N`, the number of
+            :math:`\theta` rings between a pole and the equator. Only required if
+            sampling="octahedral" or "reduced_gaussian".
 
     Raises:
         ValueError: L not specified when sampling not healpix.
-
         ValueError: HEALPix sampling set but nside not specified.
-
         ValueError: Sampling scheme not supported.
-
         ValueError: Using any non-HEALPix sampling scheme with L < 1.
-
         ValueError: Using Clenshaw-Curtis sampling scheme with L < 2.
 
     Returns:
-        int: Number of :math:`\theta` samples of sampling scheme at given resolution.
+        Number of :math:`\theta` samples of sampling scheme at given resolution.
 
     """
     if sampling.lower() != "healpix" and L is None:
@@ -86,16 +81,15 @@ def ntheta_extension(L: int, sampling: str = "mw") -> int:
     :math:`2\pi`.
 
     Args:
-        L (int): Harmonic band-limit.
-
-        sampling (str, optional): Sampling scheme.  Supported sampling schemes include
-            {"mw", "mwss"}.  Defaults to "mw".
+        L: Harmonic band-limit.
+        sampling: Sampling scheme. Supported sampling schemes include
+            {"mw", "mwss"}.
 
     Raises:
         ValueError: Sampling scheme other than MW/MWSS.
 
     Returns:
-        int: Number of :math:`\theta` samples when extended to :math:`2\pi`.
+        Number of :math:`\theta` samples when extended to :math:`2\pi`.
 
     """
     if sampling.lower() == "mw":
@@ -119,18 +113,16 @@ def nphi_equiang(L: int, sampling: str = "mw") -> int:
     scheme.
 
     Args:
-        L (int): Harmonic band-limit.
-
-        sampling (str, optional): Sampling scheme.  Supported sampling schemes include
-            {"mw", "mwss", "dh", "gl", "cc", "f2"}.  Defaults to "mw".
+        L: Harmonic band-limit.
+        sampling: Sampling scheme. Supported sampling schemes include
+            {"mw", "mwss", "dh", "gl", "cc", "f2"}.
 
     Raises:
         ValueError: HEALPix sampling scheme.
-
         ValueError: Unknown sampling scheme.
 
     Returns:
-        int: Number of :math:`\phi` samples.
+        Number of :math:`\phi` samples.
 
     """
     if sampling.lower() in ("mw", "dh", "gl"):
@@ -156,9 +148,8 @@ def m_offset(L: int, sampling: str) -> int:
     corresponds to an oversampling in `phi` axis.
 
     Args:
-        L (int): Harmonic band-limit.
-
-        sampling (str): Sampling scheme.  Supported sampling schemes include
+        L: Harmonic band-limit.
+        sampling: Sampling scheme. Supported sampling schemes include
             {"mw", "mwss", "dh", "gl", "healpix", "cc", "f2", "octahedral",
             "reduced_gaussian"}.
 
@@ -185,7 +176,7 @@ def includes_south_pole(sampling: str) -> bool:
     have a closed form.
 
     Args:
-        sampling (str): Sampling scheme.
+        sampling: Sampling scheme.
 
     Returns:
         Boolean value.
@@ -206,7 +197,7 @@ def includes_north_pole(sampling: str) -> bool:
     have a closed form.
 
     Args:
-        sampling (str): Sampling scheme.
+        sampling: Sampling scheme.
 
     Returns:
         Boolean value.
@@ -227,7 +218,7 @@ def includes_both_poles(sampling: str) -> bool:
     contributing, and these have a closed form.
 
     Args:
-        sampling (str): Sampling scheme.
+        sampling: Sampling scheme.
 
     Returns:
         Boolean value.
@@ -243,7 +234,7 @@ def is_equiangular_in_theta(sampling: str) -> bool:
     decomposition of Wigner-d functions and a periodic extension in θ.
 
     Args:
-        sampling (str): Sampling scheme.
+        sampling: Sampling scheme.
 
     Returns:
         Boolean value.
@@ -259,7 +250,7 @@ def is_reduced_gaussian(sampling: str) -> bool:
     and the classic reduced Gaussian grids of ECMWF are reduced Gaussian grids.
 
     Args:
-        sampling (str): Sampling scheme.
+        sampling: Sampling scheme.
 
     Returns:
         Boolean value.
@@ -268,23 +259,23 @@ def is_reduced_gaussian(sampling: str) -> bool:
     return sampling.lower() in ("octahedral", "reduced_gaussian")
 
 
-def ftm_shape(L: int, sampling: str = "mw", nside: int = None) -> tuple[int, int]:
+def ftm_shape(
+    L: int, sampling: str = "mw", nside: int | None = None
+) -> tuple[int, int]:
     r"""
     Shape of intermediate array, before/after latitudinal step.
 
     Args:
-        L (int): Harmonic band-limit.
-
-        sampling (str, optional): Sampling scheme.  Supported sampling schemes include
-            {"mw", "mwss", "dh", "gl", "healpix", "cc", "f2"}.  Defaults to "mw".
-
-        nside (int, optional): HEALPix Nside resolution parameter.
+        L: Harmonic band-limit.
+        sampling: Sampling scheme. Supported sampling schemes include
+            {"mw", "mwss", "dh", "gl", "healpix", "cc", "f2"}.
+        nside: HEALPix Nside resolution parameter.
 
     Raises:
         ValueError: Unknown sampling scheme.
 
     Returns:
-        Tuple[int,int]: Shape of ftm array, i.e. :math:`[n_{\theta}, n_{\phi}]`. Note
+        Shape of ftm array, i.e. :math:`[n_{\theta}, n_{\phi}]`. Note
         that here "healpix" defaults to :math:`2L = 4nside` phi samples for ftm.
 
     """
@@ -306,30 +297,29 @@ def nphi_equitorial_band(nside: int) -> int:
     HEALPix sampling scheme.
 
     Args:
-        nside (int, optional): HEALPix Nside resolution parameter.
+        nside: HEALPix Nside resolution parameter.
 
     Returns:
-        int: Number of :math:`\phi` samples.
+        Number of :math:`\phi` samples.
 
     """
     return 4 * nside
 
 
-def nphi_ring(t: int, nside: int = None) -> int:
+def nphi_ring(t: int, nside: int | None = None) -> int:
     r"""
     Number of :math:`\phi` samples for HEALPix sampling on given :math:`\theta`
     ring.
 
     Args:
-        t (int): Index of HEALPix :math:`\theta` ring.
-
-        nside (int, optional): HEALPix Nside resolution parameter.
+        t: Index of HEALPix :math:`\theta` ring.
+        nside: HEALPix Nside resolution parameter.
 
     Raises:
         ValueError: Invalid ring index given nside.
 
     Returns:
-        int: Number of :math:`\phi` samples on given :math:`\theta` ring.
+        Number of :math:`\phi` samples on given :math:`\theta` ring.
 
     """
     if (t >= 0) and (t < nside - 1):
@@ -359,16 +349,15 @@ def nphi_reduced_gaussian(sampling: str, n_gauss: int) -> np.ndarray:
     southern rings mirror the northern ones.
 
     Args:
-        sampling (str): Sampling scheme, "octahedral" or "reduced_gaussian".
-
-        n_gauss (int): Gaussian grid number :math:`N`, the number of :math:`\theta`
+        sampling: Sampling scheme, "octahedral" or "reduced_gaussian".
+        n_gauss: Gaussian grid number :math:`N`, the number of :math:`\theta`
             rings between a pole and the equator.
 
     Raises:
         ValueError: Sampling scheme and n_gauss not supported.
 
     Returns:
-        np.ndarray: Number of :math:`\phi` samples on each :math:`\theta` ring.
+        Number of :math:`\phi` samples on each :math:`\theta` ring.
 
     """
     if sampling.lower() == "octahedral" and n_gauss is not None and n_gauss >= 1:
@@ -396,15 +385,13 @@ def m_max_reduced_gaussian(L: int, sampling: str, n_gauss: int) -> np.ndarray:
     kept order aliases onto another on the ring.
 
     Args:
-        L (int): Harmonic band-limit.
-
-        sampling (str): Sampling scheme, "octahedral" or "reduced_gaussian".
-
-        n_gauss (int): Gaussian grid number :math:`N`, the number of :math:`\theta`
+        L: Harmonic band-limit.
+        sampling: Sampling scheme, "octahedral" or "reduced_gaussian".
+        n_gauss: Gaussian grid number :math:`N`, the number of :math:`\theta`
             rings between a pole and the equator.
 
     Returns:
-        np.ndarray: Highest order :math:`|m|` kept on each :math:`\theta` ring.
+        Highest order :math:`|m|` kept on each :math:`\theta` ring.
 
     """
     nphi = nphi_reduced_gaussian(sampling, n_gauss)
@@ -438,28 +425,27 @@ def m_max_reduced_gaussian(L: int, sampling: str, n_gauss: int) -> np.ndarray:
 
 
 def thetas(
-    L: int = None, sampling: str = "mw", nside: int = None, n_gauss: int = None
+    L: int | None = None,
+    sampling: str = "mw",
+    nside: int | None = None,
+    n_gauss: int | None = None,
 ) -> np.ndarray:
     r"""
     Compute :math:`\theta` samples for given sampling scheme.
 
     Args:
-        L (int, optional): Harmonic band-limit.  Required if sampling not healpix.
-            Defaults to None.
-
-        sampling (str, optional): Sampling scheme.  Supported sampling schemes include
+        L: Harmonic band-limit. Required if sampling not healpix.
+        sampling: Sampling scheme. Supported sampling schemes include
             {"mw", "mwss", "dh", "gl", "healpix", "cc", "f2", "octahedral",
-            "reduced_gaussian"}.  Defaults to "mw".
-
-        nside (int, optional): HEALPix Nside resolution parameter.  Only required
-            if sampling="healpix".  Defaults to None.
-
-        n_gauss (int, optional): Gaussian grid number :math:`N`, the number of
-            :math:`\theta` rings between a pole and the equator.  Only required if
-            sampling="octahedral" or "reduced_gaussian".  Defaults to None.
+            "reduced_gaussian"}.
+        nside: HEALPix Nside resolution parameter. Only required
+            if sampling="healpix".
+        n_gauss: Gaussian grid number :math:`N`, the number of
+            :math:`\theta` rings between a pole and the equator. Only required if
+            sampling="octahedral" or "reduced_gaussian".
 
     Returns:
-        np.ndarray: Array of :math:`\theta` samples for given sampling scheme.
+        Array of :math:`\theta` samples for given sampling scheme.
 
     """
     # The rings of a reduced Gaussian grid are those of GL sampling with 2N rings
@@ -476,32 +462,26 @@ def thetas(
 
 
 def t2theta(
-    t: int, L: int = None, sampling: str = "mw", nside: int = None
+    t: int, L: int | None = None, sampling: str = "mw", nside: int | None = None
 ) -> np.ndarray:
     r"""
     Convert index to :math:`\theta` angle for sampling scheme.
 
     Args:
-        t (int): :math:`\theta` index.
-
-        L (int, optional): Harmonic band-limit.  Required if sampling not healpix.
-            Defaults to None.
-
-        sampling (str, optional): Sampling scheme.  Supported sampling schemes include
-            {"mw", "mwss", "dh", "gl", "healpix", "cc", "f2"}.  Defaults to "mw".
-
-        nside (int, optional): HEALPix Nside resolution parameter.  Only required
-            if sampling="healpix".  Defaults to None.
+        t: :math:`\theta` index.
+        L: Harmonic band-limit. Required if sampling not healpix.
+        sampling: Sampling scheme. Supported sampling schemes include
+            {"mw", "mwss", "dh", "gl", "healpix", "cc", "f2"}.
+        nside: HEALPix Nside resolution parameter. Only required
+            if sampling="healpix".
 
     Raises:
         ValueError: L not specified when sampling not healpix.
-
         ValueError: HEALPix sampling set but nside not specified.
-
         ValueError: Sampling scheme not supported.
 
     Returns:
-        np.ndarray: :math:`\theta` angle(s) for passed index or indices.
+        :math:`\theta` angle(s) for passed index or indices.
 
     """
     if sampling.lower() != "healpix" and L is None:
@@ -538,12 +518,11 @@ def _t2theta_healpix(t: int, nside: int) -> np.ndarray:
     Convert (ring) index to :math:`\theta` angle for HEALPix sampling scheme.
 
     Args:
-        t (int): :math:`\theta` index.
-
-        nside (int): HEALPix Nside resolution parameter.
+        t: :math:`\theta` index.
+        nside: HEALPix Nside resolution parameter.
 
     Returns:
-        np.ndarray: :math:`\theta` angle(s) for passed HEALPix (ring) index or indices.
+        :math:`\theta` angle(s) for passed HEALPix (ring) index or indices.
 
     """
     z = np.zeros_like(t)
@@ -565,12 +544,11 @@ def phis_ring(t: int, nside: int) -> np.ndarray:
     Compute :math:`\phi` samples for given :math:`\theta` HEALPix ring.
 
     Args:
-        t (int): :math:`\theta` index.
-
-        nside (int): HEALPix Nside resolution parameter.
+        t: :math:`\theta` index.
+        nside: HEALPix Nside resolution parameter.
 
     Returns:
-        np.ndarray: :math:`\phi` angles.
+        :math:`\phi` angles.
 
     """
     p = np.arange(0, nphi_ring(t, nside)).astype(np.float64)
@@ -583,14 +561,12 @@ def p2phi_ring(t: int, p: int, nside: int) -> np.ndarray:
     Convert index to :math:`\phi` angle for HEALPix for given :math:`\theta` ring.
 
     Args:
-        t (int): :math:`\theta` index of ring.
-
-        p (int): :math:`\phi` index within ring.
-
-        nside (int): HEALPix Nside resolution parameter.
+        t: :math:`\theta` index of ring.
+        p: :math:`\phi` index within ring.
+        nside: HEALPix Nside resolution parameter.
 
     Returns:
-        np.ndarray: :math:`\phi` angle.
+        :math:`\phi` angle.
 
     """
     shift = 1 / 2
@@ -631,13 +607,12 @@ def phis_equiang(L: int, sampling: str = "mw") -> np.ndarray:
     Compute :math:`\phi` samples for equiangular sampling scheme.
 
     Args:
-        L (int, optional): Harmonic band-limit.
-
-        sampling (str, optional): Sampling scheme.  Supported equiangular sampling
-            schemes include {"mw", "mwss", "dh", "gl", "cc", "f2"}.  Defaults to "mw".
+        L: Harmonic band-limit.
+        sampling: Sampling scheme. Supported equiangular sampling
+            schemes include {"mw", "mwss", "dh", "gl", "cc", "f2"}.
 
     Returns:
-        np.ndarray: Array of :math:`\phi` samples for given sampling scheme.
+        Array of :math:`\phi` samples for given sampling scheme.
 
     """
     p = np.arange(0, nphi_equiang(L, sampling))
@@ -650,20 +625,17 @@ def p2phi_equiang(L: int, p: int, sampling: str = "mw") -> np.ndarray:
     Convert index to :math:`\phi` angle for sampling scheme.
 
     Args:
-        L (int, optional): Harmonic band-limit.
-
-        p (int): :math:`\phi` index.
-
-        sampling (str, optional): Sampling scheme.  Supported equiangular sampling
-            schemes include {"mw", "mwss", "dh", "gl", "cc", "f2"}.  Defaults to "mw".
+        L: Harmonic band-limit.
+        p: :math:`\phi` index.
+        sampling: Sampling scheme. Supported equiangular sampling
+            schemes include {"mw", "mwss", "dh", "gl", "cc", "f2"}.
 
     Raises:
         ValueError: HEALPix sampling not support (only equiangular schemes supported).
-
         ValueError: Unknown sampling scheme.
 
     Returns:
-        np.ndarray: :math:`\phi` sample(s) for given sampling scheme.
+        :math:`\phi` sample(s) for given sampling scheme.
 
     """
     if sampling.lower() in ["mw", "gl", "dh", "mwss", "cc", "f2"]:
@@ -683,21 +655,15 @@ def ring_phase_shift_hp(
     Generates a phase shift vector for HEALPix for a given :math:`\theta` ring.
 
     Args:
-        L (int, optional): Harmonic band-limit.
-
-        t (int): :math:`\theta` index of ring.
-
-        nside (int): HEALPix Nside resolution parameter.
-
-        forward (bool, optional): Whether to provide forward or inverse shift.
-            Defaults to False.
-
-        reality (bool, optional): Whether the signal on the sphere is real.  If so,
+        L: Harmonic band-limit.
+        t: :math:`\theta` index of ring.
+        nside: HEALPix Nside resolution parameter.
+        forward: Whether to provide forward or inverse shift.
+        reality: Whether the signal on the sphere is real. If so,
             conjugate symmetry is exploited to reduce computational costs.
-            Defaults to False.
 
     Returns:
-        np.ndarray: Vector of phase shifts with shape :math:`[2L-1]`.
+        Vector of phase shifts with shape :math:`[2L-1]`.
 
     """
     phi_offset = p2phi_ring(t, 0, nside)
@@ -707,27 +673,27 @@ def ring_phase_shift_hp(
 
 
 def f_shape(
-    L: int = None, sampling: str = "mw", nside: int = None, n_gauss: int = None
+    L: int | None = None,
+    sampling: str = "mw",
+    nside: int | None = None,
+    n_gauss: int | None = None,
 ) -> tuple[int]:
     r"""
     Shape of spherical signal.
 
     Args:
-        L (int, optional): Harmonic band-limit.
-
-        sampling (str, optional): Sampling scheme.  Supported sampling schemes include
+        L: Harmonic band-limit.
+        sampling: Sampling scheme. Supported sampling schemes include
             {"mw", "mwss", "dh", "gl", "healpix", "cc", "f2", "octahedral",
-            "reduced_gaussian"}.  Defaults to "mw".
-
-        nside (int, optional): HEALPix Nside resolution parameter.  Only required
-            if sampling="healpix".  Defaults to None.
-
-        n_gauss (int, optional): Gaussian grid number :math:`N`, the number of
-            :math:`\theta` rings between a pole and the equator.  Only required if
-            sampling="octahedral" or "reduced_gaussian".  Defaults to None.
+            "reduced_gaussian"}.
+        nside: HEALPix Nside resolution parameter. Only required
+            if sampling="healpix".
+        n_gauss: Gaussian grid number :math:`N`, the number of
+            :math:`\theta` rings between a pole and the equator. Only required if
+            sampling="octahedral" or "reduced_gaussian".
 
     Returns:
-        Tuple[int]: Pixel-space array dimensions with shape :math:`[n_{\theta}, n_{\phi}]`.
+        Pixel-space array dimensions with shape :math:`[n_{\theta}, n_{\phi}]`.
         Note that "healpix" is instead indexed by a 1D array, with standard conventions,
         and "octahedral" and "reduced_gaussian" by a 1D array of the rings from north
         to south, each from :math:`\phi = 0`.
@@ -758,10 +724,10 @@ def flm_shape(L: int) -> tuple[int, int]:
     Standard shape of harmonic coefficients.
 
     Args:
-        L (int, optional): Harmonic band-limit.
+        L: Harmonic band-limit.
 
     Returns:
-        Tuple[int]: Sampling array shape, with indexing :math:`[\ell, m]`.
+        Sampling array shape, with indexing :math:`[\ell, m]`.
 
     """
     return L, 2 * L - 1
@@ -777,12 +743,11 @@ def elm2ind(el: int, m: int) -> int:
         Note that 1D storage of spherical harmonic coefficients is *not* the default.
 
     Args:
-        el (int): Harmonic degree :math:`\ell`.
-
-        m (int): Harmonic order :math:`m`.
+        eL: Harmonic degree :math:`\ell`.
+        m: Harmonic order :math:`m`.
 
     Returns:
-        int: Corresponding 1D index value.
+        Corresponding 1D index value.
 
     """
     return el**2 + el + m
@@ -796,7 +761,7 @@ def ind2elm(ind: int) -> tuple:
         Note that 1D storage of spherical harmonic coefficients is *not* the default.
 
     Args:
-        ind (int): 1D spherical harmonic index.
+        ind: 1D spherical harmonic index.
 
     Returns:
         tuple: `(el,m)` defining spherical harmonic degree and order.
@@ -814,10 +779,10 @@ def ncoeff(L: int) -> int:
     Number of spherical harmonic coefficients for given band-limit L.
 
     Args:
-        L (int, optional): Harmonic band-limit.
+        L: Harmonic band-limit.
 
     Returns:
-        int: Number of spherical harmonic coefficients.
+        Number of spherical harmonic coefficients.
 
     """
     return elm2ind(L - 1, L - 1) + 1
@@ -828,14 +793,12 @@ def hp_ang2pix(nside: int, theta: float, phi: float) -> int:
     Convert angles to HEALPix index for HEALPix ring ordering scheme.
 
     Args:
-        nside (int): HEALPix Nside resolution parameter.
-
-        theta (float): Spherical :math:`\theta` angle.
-
-        phi (float): Spherical :math:`\phi` angle.
+        nside: HEALPix Nside resolution parameter.
+        theta: Spherical :math:`\theta` angle.
+        phi: Spherical :math:`\phi` angle.
 
     Returns:
-        int: HEALPix map index for ring ordering scheme.
+        HEALPix map index for ring ordering scheme.
 
     """
     z = np.cos(theta)
@@ -852,14 +815,12 @@ def _hp_zphi2pix(nside: int, z: float, phi: float) -> int:
         Translated function from HEALPix Java implementation.
 
     Args:
-        nside (int): HEALPix Nside resolution parameter.
-
-        z (float): Cosine of spherical :math:`\theta` angle, i.e. :math:`\cos(\theta)`.
-
-        phi (float): Spherical :math:`\phi` angle.
+        nside: HEALPix Nside resolution parameter.
+        z: Cosine of spherical :math:`\theta` angle, i.e. :math:`\cos(\theta)`.
+        phi: Spherical :math:`\phi` angle.
 
     Returns:
-        int: HEALPix map index for ring ordering scheme.
+        HEALPix map index for ring ordering scheme.
 
     """
     tt = 2 * phi / np.pi
@@ -906,14 +867,12 @@ def hp_getidx(L: int, el: int, m: int) -> int:
         where :math:`L = \ell_{\text{max}} + 1`.
 
     Args:
-        L (int): Harmonic band-limit.
-
-        el (int): Harmonic degree :math:`\ell`.
-
-        m (int): Harmonic order :math:`m`.
+        L: Harmonic band-limit.
+        eL: Harmonic degree :math:`\ell`.
+        m: Harmonic order :math:`m`.
 
     Returns:
-        int: Corresponding index for RING ordered HEALPix.
+        Corresponding index for RING ordered HEALPix.
 
     """
     return m * (2 * L - 1 - m) // 2 + el
@@ -922,9 +881,9 @@ def hp_getidx(L: int, el: int, m: int) -> int:
 def flm_2d_to_1d(flm_2d: np.ndarray, L: int) -> np.ndarray:
     r"""
     Convert from 2D indexed harmonic coefficients to 1D indexed coefficients.
-    
+
     Note:
-        Storage conventions for harmonic coefficients :math:`flm_{(\ell,m)}`, for 
+        Storage conventions for harmonic coefficients :math:`flm_{(\ell,m)}`, for
         e.g. :math:`L = 3`, are as follows.
 
         .. math::
@@ -935,18 +894,17 @@ def flm_2d_to_1d(flm_2d: np.ndarray, L: int) -> np.ndarray:
                     0 & flm_{(1,-1)} & flm_{(1,0)} & flm_{(1,1)} & 0 \\
                     flm_{(2,-2)} & flm_{(2,-1)} & flm_{(2,0)} & flm_{(2,1)} & flm_{(2,2)}
                 \end{bmatrix}
-        
+
         .. math::
 
             \text{1D data format}:  [flm_{0,0}, flm_{1,-1}, flm_{1,0}, flm_{1,1}, \dots]
 
     Args:
-        flm_2d (np.ndarray): 2D indexed harmonic coefficients.
-
-        L (int): Harmonic band-limit.
+        flm_2d: 2D indexed harmonic coefficients.
+        L: Harmonic band-limit.
 
     Returns:
-        np.ndarray: 1D indexed harmonic coefficients.
+        1D indexed harmonic coefficients.
 
     """
     flm_1d = np.zeros(ncoeff(L), dtype=np.complex128)
@@ -969,9 +927,9 @@ def flm_2d_to_1d(flm_2d: np.ndarray, L: int) -> np.ndarray:
 def flm_1d_to_2d(flm_1d: np.ndarray, L: int) -> np.ndarray:
     r"""
     Convert from 1D indexed harmnonic coefficients to 2D indexed coefficients.
-    
+
     Note:
-        Storage conventions for harmonic coefficients :math:`flm_{(\ell,m)}`, for 
+        Storage conventions for harmonic coefficients :math:`flm_{(\ell,m)}`, for
         e.g. :math:`L = 3`, are as follows.
 
         .. math::
@@ -982,18 +940,17 @@ def flm_1d_to_2d(flm_1d: np.ndarray, L: int) -> np.ndarray:
                     0 & flm_{(1,-1)} & flm_{(1,0)} & flm_{(1,1)} & 0 \\
                     flm_{(2,-2)} & flm_{(2,-1)} & flm_{(2,0)} & flm_{(2,1)} & flm_{(2,2)}
                 \end{bmatrix}
-        
+
         .. math::
 
             \text{1D data format}:  [flm_{0,0}, flm_{1,-1}, flm_{1,0}, flm_{1,1}, \dots]
 
     Args:
-        flm_1d (np.ndarray): 1D indexed harmonic coefficients.
-
-        L (int): Harmonic band-limit.
+        flm_1d: 1D indexed harmonic coefficients.
+        L: Harmonic band-limit.
 
     Returns:
-        np.ndarray: 2D indexed harmonic coefficients.
+        2D indexed harmonic coefficients.
 
     """
     flm_2d = np.zeros(flm_shape(L), dtype=np.complex128)
@@ -1017,10 +974,10 @@ def flm_hp_to_2d(flm_hp: np.ndarray, L: int) -> np.ndarray:
     r"""
     Converts from HEALPix (healpy) indexed harmonic coefficients to 2D indexed
     coefficients.
-    
+
     Notes:
-        HEALPix implicitly assumes conjugate symmetry and thus only stores positive `m` 
-        coefficients. Here we unpack that into harmonic coefficients of an 
+        HEALPix implicitly assumes conjugate symmetry and thus only stores positive `m`
+        coefficients. Here we unpack that into harmonic coefficients of an
         explicitly real signal.
 
     Warning:
@@ -1028,7 +985,7 @@ def flm_hp_to_2d(flm_hp: np.ndarray, L: int) -> np.ndarray:
         where `L = lmax + 1`.
 
     Note:
-        Storage conventions for harmonic coefficients :math:`f_{(\ell,m)}`, for 
+        Storage conventions for harmonic coefficients :math:`f_{(\ell,m)}`, for
         e.g. :math:`L = 3`, are as follows.
 
         .. math::
@@ -1038,7 +995,7 @@ def flm_hp_to_2d(flm_hp: np.ndarray, L: int) -> np.ndarray:
                     0 & flm_{(1,-1)} & flm_{(1,0)} & flm_{(1,1)} & 0 \\
                     flm_{(2,-2)} & flm_{(2,-1)} & flm_{(2,0)} & flm_{(2,1)} & flm_{(2,2)}
                 \end{bmatrix}
-        
+
         .. math::
 
             \text{HEALPix}: [flm_{(0,0)}, \dots, flm_{(2,0)}, flm_{(1,1)}, \dots, flm_{(L-1,1)}, \dots]
@@ -1047,12 +1004,11 @@ def flm_hp_to_2d(flm_hp: np.ndarray, L: int) -> np.ndarray:
         Returns harmonic coefficients of an explicitly real signal.
 
     Args:
-        flm_hp (np.ndarray): HEALPix indexed harmonic coefficients.
-
-        L (int): Harmonic band-limit.
+        flm_hp: HEALPix indexed harmonic coefficients.
+        L: Harmonic band-limit.
 
     Returns:
-        np.ndarray: 2D indexed harmonic coefficients.
+        2D indexed harmonic coefficients.
 
     """
     flm_2d = np.zeros(flm_shape(L), dtype=np.complex128)
@@ -1073,15 +1029,15 @@ def flm_2d_to_hp(flm_2d: np.ndarray, L: int) -> np.ndarray:
     r"""
     Converts from 2D indexed harmonic coefficients to HEALPix (healpy) indexed
     coefficients.
-    
+
     Note:
-        HEALPix implicitly assumes conjugate symmetry and thus only stores positive `m` 
-        coefficients. So this function discards the negative `m` values. This process 
-        is NOT invertible! See the `healpy api docs <https://healpy.readthedocs.io/en/latest/generated/healpy.sphtfunc.alm2map.html>`_ 
+        HEALPix implicitly assumes conjugate symmetry and thus only stores positive `m`
+        coefficients. So this function discards the negative `m` values. This process
+        is NOT invertible! See the `healpy api docs <https://healpy.readthedocs.io/en/latest/generated/healpy.sphtfunc.alm2map.html>`_
         for details on healpy indexing and lengths.
 
     Note:
-        Storage conventions for harmonic coefficients :math:`f_{(\ell,m)}`, for 
+        Storage conventions for harmonic coefficients :math:`f_{(\ell,m)}`, for
         e.g. :math:`L = 3`, are as follows.
 
         .. math::
@@ -1091,7 +1047,7 @@ def flm_2d_to_hp(flm_2d: np.ndarray, L: int) -> np.ndarray:
                     0 & flm_{(1,-1)} & flm_{(1,0)} & flm_{(1,1)} & 0 \\
                     flm_{(2,-2)} & flm_{(2,-1)} & flm_{(2,0)} & flm_{(2,1)} & flm_{(2,2)}
                 \end{bmatrix}
-        
+
         .. math::
 
             \text{HEALPix}: [flm_{(0,0)}, \dots, flm_{(2,0)}, flm_{(1,1)}, \dots, flm_{(L-1,1)}, \dots]
@@ -1104,13 +1060,12 @@ def flm_2d_to_hp(flm_2d: np.ndarray, L: int) -> np.ndarray:
         where `L = lmax + 1`.
 
     Args:
-        flm_2d (np.ndarray): 2D indexed harmonic coefficients.
+        flm_2d: 2D indexed harmonic coefficients.
+        L: Harmonic band-limit.
 
-        L (int): Harmonic band-limit.
-        
     Returns:
-        np.ndarray: HEALPix indexed harmonic coefficients.
-        
+        HEALPix indexed harmonic coefficients.
+
     """
     flm_hp = np.zeros(int(L * (L + 1) / 2), dtype=np.complex128)
 
@@ -1155,12 +1110,11 @@ def lm2lm_hp(flm: np.ndarray, L: int) -> np.ndarray:
         convention, where :math:`L = \ell_{\text{max}} + 1`.
 
     Args:
-        flm (np.ndarray): 1D indexed harmonic coefficients.
-
-        L (int): Harmonic band-limit.
+        flm: 1D indexed harmonic coefficients.
+        L: Harmonic band-limit.
 
     Returns:
-        np.ndarray: HEALPix indexed harmonic coefficients.
+        HEALPix indexed harmonic coefficients.
 
     """
     flm_hp = np.zeros(int(L * (L + 1) / 2), dtype=np.complex128)

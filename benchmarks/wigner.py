@@ -1,14 +1,17 @@
 """Benchmarks for on-the-fly Wigner-d transforms."""
 
-import numpy as np
 from benchmarking import (
+    HELP,
     BenchmarkSetup,
     benchmark,
     parse_args_collect_and_run_benchmarks,
 )
 
-import s2fft
-from s2fft.base_transforms import wigner as base_wigner
+if not HELP:
+    import numpy as np
+
+    import s2fft
+    from s2fft.base_transforms import wigner as base_wigner
 
 L_VALUES = [16, 32, 64, 128, 256]
 N_VALUES = [2]
