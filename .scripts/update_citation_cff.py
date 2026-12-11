@@ -34,7 +34,7 @@ def extract_cff_fields(person):
     return cff_person
 
 
-def strip_and_filter_contributors(contributors):
+def parse_and_convert_contributors(contributors):
     """Parse all contributors."""
     return [
         extract_cff_fields(contributor)
@@ -56,7 +56,7 @@ def generate_new_cff(contributors_file_path, citation_file_path):
     ]
     new_authors = [
         a
-        for a in strip_and_filter_contributors(contributors)
+        for a in parse_and_convert_contributors(contributors)
         if a["alias"].lower() not in current_author_usernames
     ]
     citation["authors"] += new_authors
