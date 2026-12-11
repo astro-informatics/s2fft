@@ -18,7 +18,10 @@ jobs:
     runs-on: ubuntu-latest
 
     permissions:
-      contents: write
+      contents: write  # Needs write permission to push new file
+
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
     steps:
     - name: Checkout Source
@@ -50,5 +53,5 @@ jobs:
     - name: Push new CITATION.cff
       run: |
         cd .scripts
-        python push_new_citation_cff.py ${{ secrets.GITHUB_TOKEN }}
+        python push_new_citation_cff.py $GH_TOKEN
       if: steps.needs-update.outputs.changed == 'yes'
