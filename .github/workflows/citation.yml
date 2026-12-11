@@ -46,6 +46,9 @@ jobs:
       id: needs-update
 
     - name: Test
+      run: echo "${ steps.needs-update.outputs.changed }"
+
+    - name: Test
       run: echo "!!!"
       if: steps.needs-update.outputs.changed == 'yes'
 
