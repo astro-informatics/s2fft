@@ -12,8 +12,6 @@ access_key = sys.argv[-1]
 git = github.Github(auth=github.Auth.Token(access_key))
 
 branch_name = "main"
-date = datetime.now().strftime("%Y-%m-%d")
-new_branch_name = f"citation.cff-{date}"
 
 repo = git.get_repo("astro-informatics/s2fft")
 branch = repo.get_branch(branch_name)
@@ -32,6 +30,10 @@ if old_contents == new_contents:
     raise RuntimeError(
         "No changes to the citation file were generated. Cannot push empty changes."
     )
+
+date = datetime.now().strftime("%Y-%m-%d")
+new_branch_name = f"citation.cff-{date}"
+repo.create_git_ref(ref=f"refs/heads/{new_branch_name}", sha=branch.commit.sha)
 
 repo.update_file(
     "CITATION.cff",
