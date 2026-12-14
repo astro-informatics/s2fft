@@ -19,6 +19,7 @@ jobs:
 
     permissions:
       contents: write  # Needs write permission to push new file
+      pull-requests: write  # Needs to open a PR
 
     env:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
