@@ -1,8 +1,8 @@
 """Update citation file from contributors list and push changes to Github."""
 
 import sys
-from pathlib import Path
 from datetime import datetime
+from pathlib import Path
 
 import github
 from update_citation_cff import generate_new_cff
@@ -43,5 +43,8 @@ repo.update_file(
     branch=new_branch_name,
 )
 repo.create_pull(
-    title="Update CITATION.cff", body="", base="main", head=new_branch_name,
+    title="Update CITATION.cff",
+    body="",
+    base="main",
+    head=new_branch_name,
 )
