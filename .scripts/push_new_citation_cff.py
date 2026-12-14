@@ -2,6 +2,7 @@
 
 import sys
 from pathlib import Path
+from datetime import datetime
 
 import github
 from update_citation_cff import generate_new_cff
@@ -11,6 +12,8 @@ access_key = sys.argv[-1]
 git = github.Github(auth=github.Auth.Token(access_key))
 
 branch_name = "main"
+date = datetime.now().strftime("%Y-%m-%d")
+new_branch_name = f"citation.cff-{date}"
 
 repo = git.get_repo("astro-informatics/s2fft")
 branch = repo.get_branch(branch_name)
@@ -35,5 +38,8 @@ repo.update_file(
     "Update CITATION.cff",
     new_contents,
     sha=old_citation_file.sha,
-    branch=branch_name,
+    branch=new_branch_name,
+)
+repo.create_pull(
+    title="Update CITATION.cff", body="", base="main", head=new_branch_name,
 )
