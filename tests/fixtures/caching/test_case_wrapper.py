@@ -27,25 +27,6 @@ def _cache_filename(parameters: dict, extension: str) -> str:
     )
 
 
-@pytest.fixture(scope="session")
-def _s2fft_to_so3_sampling() -> Callable[[str], str]:
-    """Internal conversion function from s2fft scheme specifiers to SO3 scheme specifiers."""
-
-    def _inner(s2fft_sampling: str) -> str:
-        if s2fft_sampling.lower() == "mw":
-            so3_sampling = "SO3_SAMPLING_MW"
-        elif s2fft_sampling.lower() == "mwss":
-            so3_sampling = "SO3_SAMPLING_MWSS"
-        else:
-            raise ValueError(
-                f"Sampling scheme sampling={s2fft_sampling} not supported by so3."
-            )
-
-        return so3_sampling
-
-    return _inner
-
-
 P = ParamSpec("P")
 TestData: TypeAlias = Mapping[str, Any]
 

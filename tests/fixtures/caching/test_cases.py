@@ -8,13 +8,26 @@ P = ParamSpec("P")
 TestData: TypeAlias = Mapping[str, Any]
 
 
+def _s2fft_to_so3_sampling(s2fft_sampling: str) -> str:
+    """Internal conversion function from s2fft scheme specifiers to SO3 scheme specifiers."""
+    if s2fft_sampling.lower() == "mw":
+        so3_sampling = "SO3_SAMPLING_MW"
+    elif s2fft_sampling.lower() == "mwss":
+        so3_sampling = "SO3_SAMPLING_MWSS"
+    else:
+        raise ValueError(
+            f"Sampling scheme sampling={s2fft_sampling} not supported by so3."
+        )
+
+    return so3_sampling
+
+
 @pytest.fixture
 def cached_so3_test_case(
     cached_test_case_wrapper: Callable[
         [Callable[P, TestData], str], Callable[P, TestData]
     ],
     flmn_generator: Callable[..., np.ndarray],
-    _s2fft_to_so3_sampling: Callable[[str], str],
 ) -> Callable[P, TestData]:
     def generate_data(
         L: int, N: int, L_lower: int, sampling: str, reality: bool
@@ -46,7 +59,6 @@ def cached_so3_samples_test_case(
     cached_test_case_wrapper: Callable[
         [Callable[P, TestData], str], Callable[P, TestData]
     ],
-    _s2fft_to_so3_sampling: Callable[[str], str],
 ) -> Callable[P, TestData]:
     def generate_data(L: int, N: int, sampling: str) -> dict[str, np.ndarray]:
         import so3
