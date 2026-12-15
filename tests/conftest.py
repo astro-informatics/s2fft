@@ -14,7 +14,6 @@ this ensures any such fixtures are available for use within the entire test suit
 
 from pathlib import Path
 
-from .fixtures.caching.data_formats import get_test_data_format
 from .fixtures.caching.directives import cache_directory, update_cache, use_cache
 from .fixtures.caching.test_case_wrapper import cached_test_case_wrapper
 from .fixtures.caching.test_cases import (
@@ -31,7 +30,6 @@ from .fixtures.signal_generators import (
 )
 
 __all__ = [
-    "get_test_data_format",
     "cache_directory",
     "update_cache",
     "use_cache",

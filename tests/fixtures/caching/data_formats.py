@@ -1,10 +1,10 @@
 import json
 from collections.abc import Callable, Mapping
 from pathlib import Path
+from types import MappingProxyType
 from typing import Any, NamedTuple, ParamSpec, TypeAlias
 
 import numpy as np
-import pytest
 
 P = ParamSpec("P")
 TestData: TypeAlias = Mapping[str, Any]
@@ -34,19 +34,9 @@ def _json_save(path: Path, data: TestData) -> None:
         json.dump(data, f)
 
 
-@pytest.fixture(scope="session")
-def get_test_data_format() -> dict[str, _TestDataFormat]:
-    """
-    Function to get object defining format-specific methods to use when reading/writing data.
-
-    Exposure as a constant (session-scoped) fixture allows use across the entire testing suite,
-    without re-generation for each test.
-    """
-
-    def get_format(format: str) -> _TestDataFormat:
-        return {
-            "npz": _TestDataFormat("npz", _npz_load, _npz_save),
-            "json": _TestDataFormat("json", _json_load, _json_save),
-        }[format]
-
-    return get_format
+TEST_DATA_FORMATS = MappingProxyType(
+    {
+        "npz": _TestDataFormat("npz", _npz_load, _npz_save),
+        "json": _TestDataFormat("json", _json_load, _json_save),
+    }
+)
