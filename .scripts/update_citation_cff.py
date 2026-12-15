@@ -39,7 +39,6 @@ def parse_and_convert_contributors(contributors):
     return [
         extract_cff_fields(contributor)
         for contributor in contributors
-        if "code" in contributor.get("contributions", ())
     ]
 
 
