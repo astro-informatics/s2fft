@@ -14,16 +14,78 @@ this ensures any such fixtures are available for use within the entire test suit
 
 from pathlib import Path
 
-_THIS_DIR = Path(__file__).parent.resolve()
+from .fixtures.caching.data_formats import get_test_data_format
+from .fixtures.caching.directives import cache_directory, update_cache, use_cache
+from .fixtures.caching.test_case_wrapper import cached_test_case_wrapper
+from .fixtures.caching.test_cases import (
+    cached_healpy_test_case,
+    cached_so3_samples_test_case,
+    cached_so3_test_case,
+    cached_ssht_test_case,
+)
+from .fixtures.general import rng
+from .fixtures.signal_generators import (
+    flm_generator,
+    flmn_generator,
+    get_flm_and_precompute_kernel,
+)
 
-
-def _to_module_string(path: str) -> str:
-    """Convert a file path to a module string."""
-    return path.replace(".py", "").replace("/", ".").replace("\\", ".")
-
-
-pytest_plugins = [
-    _to_module_string(fixture.relative_to(_THIS_DIR.parent).as_posix())
-    for fixture in (Path(f"{_THIS_DIR}/fixtures").rglob("*.py"))
-    if "__init__" not in str(fixture)
+__all__ = [
+    "get_test_data_format",
+    "cache_directory",
+    "update_cache",
+    "use_cache",
+    "cached_test_case_wrapper",
+    "cached_healpy_test_case",
+    "cached_so3_samples_test_case",
+    "cached_so3_test_case",
+    "cached_ssht_test_case",
+    "rng",
+    "flm_generator",
+    "flmn_generator",
+    "get_flm_and_precompute_kernel",
 ]
+
+DEFAULT_SEED = 8966433580120847635
+
+
+def pytest_addoption(parser):
+    parser.addoption(
+        "--seed",
+        type=int,
+        nargs="*",
+        default=[DEFAULT_SEED],
+        help=(
+            "Seed(s) to use for random number generator fixture rng in tests. If "
+            "multiple seeds are passed tests depending on rng will be run for all "
+            "seeds specified."
+        ),
+    )
+    parser.addoption(
+        "--cache-directory",
+        type=Path,
+        default=Path(__file__).parent.parent / "cached-test-data",
+        help="Path to access / store cached test data from / to.",
+    )
+    parser.addoption(
+        "--use-cache",
+        action="store_true",
+        help="Use cached test data rather than generating dynamically.",
+    )
+    parser.addoption(
+        "--update-cache",
+        action="store_true",
+        help="Update cached test data values.",
+    )
+
+
+def pytest_generate_tests(metafunc):
+    option = "seed"
+    if option in metafunc.fixturenames:
+        metafunc.parametrize(option, metafunc.config.getoption(option))
+
+
+def pytest_collection_modifyitems(items):
+    for item in items:
+        if "cached_test_case_wrapper" in getattr(item, "fixturenames", ()):
+            item.add_marker("uses_cached_data")
