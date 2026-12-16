@@ -44,7 +44,7 @@ repo.update_file(
 )
 repo.create_pull(
     title="Update CITATION.cff",
-    body="",
+    body="This is an automatically generated pull-request which synchronises updates to contributor data in `.all-contributorsrc` to the repository `CITATION.cff` file.",
     base="main",
     head=new_branch_name,
 )
