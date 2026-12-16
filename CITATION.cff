@@ -79,7 +79,8 @@ authors:
 - given-names: Matthew
   family-names: Scroggs
   alias: mscroggs
-  website: https://mscroggs.co.uk
+  website: "https://mscroggs.co.uk"
+  orcid: "https://orcid.org/0000-0002-4658-2443"
 - given-names: Anže
   family-names: Slosar
   alias: slosar
