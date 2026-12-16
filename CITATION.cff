@@ -25,11 +25,13 @@ authors:
 - given-names: ''
   family-names: sfmig
   alias: sfmig
-  website: https://sfmig.github.io/
+  website: "https://sfmig.github.io/"
+  orcid: "https://orcid.org/0000-0001-6363-1545"
 - given-names: Devaraj
   family-names: Gopinathan
   alias: Devaraj-G
-  website: https://github.com/Devaraj-G
+  website: "https://github.com/Devaraj-G"
+  orcid: "https://orcid.org/0000-0002-0490-3229"
 - given-names: Francois
   family-names: Lanusse
   alias: EiffL
