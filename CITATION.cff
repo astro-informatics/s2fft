@@ -1,23 +1,106 @@
+# New authors are automatically generated from .allcontributorsrc by running
+#     python .scripts/update_citation.py
+# Any manual updates to author list here will not overwritten as long as the alias field is unchanged
 cff-version: 1.2.0
-title: >-
-  s2fft: Differentiable and accelerated spherical transforms with JAX
-message: >-
-  If you use this software, please cite it using the metadata from this file.
+title: 's2fft: Differentiable and accelerated spherical transforms with JAX'
+message: If you use this software, please cite it using the metadata from this file.
 type: software
 authors:
-  - given-names: Matthew A.
-    family-names: Price
-    affiliation: University College London
-    website: 'https://cosmomatt.github.io/'
-    alias: CosmoMatt
-  - given-names: Jason
-    orcid: 'https://orcid.org/0000-0002-5852-8890'
-    family-names: McEwen
-    affiliation: University College London
-    website: 'http://www.jasonmcewen.org/'
-    alias: jasonmcewen
-repository-code: 'https://github.com/astro-informatics/s2fft'
-url: 'https://astro-informatics.github.io/s2fft'
+- given-names: Matthew A.
+  family-names: Price
+  affiliation: University College London
+  website: https://cosmomatt.github.io/
+  alias: CosmoMatt
+- given-names: Jason
+  orcid: https://orcid.org/0000-0002-5852-8890
+  family-names: McEwen
+  affiliation: University College London
+  website: http://www.jasonmcewen.org/
+  alias: jasonmcewen
+- given-names: Matthew M.
+  family-names: Graham
+  alias: matt-graham
+  website: "http://matt-graham.github.io"
+  orcid: "https://orcid.org/0000-0001-9104-7960"
+- given-names: Sofía
+  family-names: Miñano
+  alias: sfmig
+  website: "https://sfmig.github.io/"
+  orcid: "https://orcid.org/0000-0001-6363-1545"
+- given-names: Devaraj
+  family-names: Gopinathan
+  alias: Devaraj-G
+  website: "https://github.com/Devaraj-G"
+  orcid: "https://orcid.org/0000-0002-0490-3229"
+- given-names: Francois
+  family-names: Lanusse
+  alias: EiffL
+  website: http://flanusse.net
+  orcid: "https://orcid.org/0000-0001-7956-0542"
+- given-names: Ikko Eltociear
+  family-names: Ashimine
+  alias: eltociear
+  website: https://github.com/eltociear
+- given-names: Kevin
+  family-names: Mulder
+  alias: kmulderdas
+  website: https://github.com/kmulderdas
+- given-names: Philipp
+  family-names: Misof
+  alias: PhilippMisofCH
+  website: https://github.com/PhilippMisofCH
+- given-names: Elis
+  family-names: Roberts
+  alias: ElisR
+  website: https://github.com/ElisR
+- given-names: Wassim
+  family-names: KABALAN
+  alias: ASKabalan
+  website: "https://askabalan.github.io/"
+  orcid: "https://orcid.org/0009-0001-6501-4564"
+- given-names: Mayeul
+  family-names: d'Avezac
+  alias: mdavezac
+  website: "https://github.com/mdavezac"
+  orcid: "https://orcid.org/0000-0002-2615-8397"
+- given-names: William
+  family-names: Graham
+  alias: willGraham01
+  website: "https://willgraham01.github.io/"
+  orcid: "https://orcid.org/0000-0003-0058-263X"
+- given-names: Artem
+  family-names: Basyrov
+  alias: ArtemBasyrov
+  website: https://github.com/ArtemBasyrov
+- given-names: Islam
+  family-names: Tanvir
+  alias: i-tanvir
+  website: https://github.com/i-tanvir
+- given-names: Matthew
+  family-names: Scroggs
+  alias: mscroggs
+  website: "https://mscroggs.co.uk"
+  orcid: "https://orcid.org/0000-0002-4658-2443"
+- given-names: Anže
+  family-names: Slosar
+  alias: slosar
+  website: http://www.slosar.com/aslosar
+- given-names: Patrick
+  family-names: Roddy
+  alias: paddyroddy
+  website: "https://paddyroddy.github.io"
+  orcid: "https://orcid.org/0000-0002-6271-1700"
+- given-names: Mark
+  family-names: Santos
+  alias: markksantos
+  website: https://www.markstudios.com
+- given-names: Muhtasim Munif
+  family-names: Fahim
+  alias: Muhtasim-Munif-Fahim
+  website: "http://fahim.bd"
+  orcid: "https://orcid.org/0009-0007-5008-2883"
+repository-code: https://github.com/astro-informatics/s2fft
+url: https://astro-informatics.github.io/s2fft
 license: MIT
 preferred-citation:
   type: article
@@ -25,11 +108,11 @@ preferred-citation:
   - family-names: Matthew A.
     given-names: Price
     affiliation: University College London
-    website: 'https://cosmomatt.github.io/'
+    website: https://cosmomatt.github.io/
   - family-names: Jason
     given-names: McEwen
-    orcid: 'https://orcid.org/0000-0002-5852-8890'
-    website: 'http://www.jasonmcewen.org/'
+    orcid: https://orcid.org/0000-0002-5852-8890
+    website: http://www.jasonmcewen.org/
   doi: 10.1016/j.jcp.2024.113109
   journal: Journal of Computational Physics
   month: 8
