@@ -55,5 +55,5 @@
 - Changes should be as minimal and self-contained as possible.
 - Breaking changes to documented public API should be avoided where possible.
 - Never add an external dependency without verifying with a human this is okay to do.
-- Never remove or otherwise sidestep existing tests from running to get continuous integration checks to pass - changes to package code which break tests should instead be fixed in the code itself.
+- Avoid at all costs deactivating or skipping a test. Never remove or otherwise sidestep existing tests from running to get continuous integration checks to pass - changes to package code which break tests should instead be fixed in the code itself.
 - Wherever possible reuse existing functionality within package or in existing established third-party packages rather than reinventing the wheel.
