@@ -48,7 +48,7 @@ jobs:
     - name: Set up Python
       uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
       with:
-        python-version: "3.13"
+        python-version: "3.x"
         cache: pip
 
     - name: Install GCC version compatible with Conan 1 for so3 build
@@ -90,7 +90,7 @@ jobs:
     needs: tests-non-cached
     strategy:
       matrix:
-        python-version: ["3.11", "3.12", "3.13"]
+        python-version: ["3.11", "3.12", "3.13", "3.14", "3.15"]
         os: [ubuntu-latest, macos-latest, windows-latest]
       fail-fast: false
     permissions:
