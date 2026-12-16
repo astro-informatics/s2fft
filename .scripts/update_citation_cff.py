@@ -57,9 +57,9 @@ def generate_new_cff(contributors_file_path, citation_file_path):
     ]
     citation["authors"] += new_authors
     comment = (
-        "# Author list automatically generated from .allcontributorsrc by running\n"
+        "# New authors are automatically generated from .allcontributorsrc by running\n"
         "#     python .scripts/update_citation.py\n"
-        "# Any manual updates to author list here may be overwritten\n"
+        "# Any manual updates to author list here will not overwritten as long as the alias field is unchanged\n"
     )
     return comment + yaml.dump(citation, sort_keys=False, allow_unicode=True, indent=2)
 
