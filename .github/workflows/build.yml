@@ -176,18 +176,31 @@ jobs:
           repository-url: https://test.pypi.org/legacy/
 
   upload_pypi:
-    name: Make release on PyPI
+    # One upload per PyPI project: each project's trusted publisher expects its own environment
+    name: Make release on PyPI (${{ matrix.package }})
     needs: [build_pure, build_cuda_plugins, upload_test_pypi]
     runs-on: ubuntu-latest
-    environment: pypi
+    environment: ${{ matrix.environment }}
     permissions:
       contents: read
       id-token: write  # required for pushing to PyPI
     if: github.event_name == 'release' && github.event.action == 'published'
+    strategy:
+      matrix:
+        include:
+          - package: s2fft
+            pattern: dist-s2fft
+            environment: pypi_pure
+          - package: s2fft-cuda12-plugin
+            pattern: dist-cuda12-plugin-*
+            environment: pypi_cuda12
+          - package: s2fft-cuda13-plugin
+            pattern: dist-cuda13-plugin-*
+            environment: pypi_cuda13
     steps:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          pattern: dist-*
+          pattern: ${{ matrix.pattern }}
           path: dist
           merge-multiple: true
       - name: Publish package distributions to PyPI
