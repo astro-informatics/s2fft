@@ -36,10 +36,7 @@ def extract_cff_fields(person):
 
 def parse_and_convert_contributors(contributors):
     """Parse all contributors."""
-    return [
-        extract_cff_fields(contributor)
-        for contributor in contributors
-    ]
+    return [extract_cff_fields(contributor) for contributor in contributors]
 
 
 def generate_new_cff(contributors_file_path, citation_file_path):
