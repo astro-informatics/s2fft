@@ -141,4 +141,4 @@ jobs:
       uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
       env:
         CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
-      if: ${{ matrix.python-version == "3.15"}}
+      if: ${{ matrix.python-version == '3.15' }}
