@@ -13,14 +13,6 @@
 
 ## Repository layout
 
-- The package uses a `src` layout with a pure Python package under `src/s2fft` and `pyproject.toml` project metadata file in the repository root.
-- Additional plugin packages containing compiled extension modules implementing vendor specific GPU kernels are in the `plugins` directory.
-- A suite of `pytest` tests is in the `tests` directory with the test modules in a flat structure within this file.
-- Benchmarks for the different spherical and Wigner transform variants are under `benchmarks` along with an associated helper module for defining and running benchmarks.
-- The package documentation is built with Sphinx and the source files are under the `docs` directory.
-- A set of tutorial examples that are rendered in the documentation using Sphinx Gallery are kept under the `examples` directory.
-- Jupyter notebooks for testing and development of functionality are in `notebooks` - these are not aimed at users and tutorial examples should be placed in `examples` instead.
-- Workflow file definitions for GitHub Actions continuous integration jobs and additional GitHub specific configuration files are under `.github`.
 
 ## Coding conventions
 
