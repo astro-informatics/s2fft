@@ -29,6 +29,9 @@ jobs:
     # and generates test data using external packages such as healpy, pyssht and so3
     # which is then cached to allow use in a subsequent matrix test job
     runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ["3.11", "3.12", "3.13", "3.14", "3.15"]
     env:
       # Required to avoid error when trying to build so3
       # so3 requires Conan 1 which only supports older CMake policy and GCC versions
@@ -48,7 +51,7 @@ jobs:
     - name: Set up Python
       uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
       with:
-        python-version: "3.x"
+        python-version: ${{ matrix.python-version }}
         cache: pip
 
     - name: Install GCC version compatible with Conan 1 for so3 build
