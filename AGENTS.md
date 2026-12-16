@@ -61,4 +61,5 @@
 - Breaking changes to documented public API should be avoided where possible.
 - Never add an external dependency without verifying with a human this is okay to do.
 - Avoid at all costs deactivating or skipping a test. Never remove or otherwise sidestep existing tests from running to get continuous integration checks to pass - changes to package code which break tests should instead be fixed in the code itself.
+- When writing tests, do not write tests to satisfy a coverage target and prioritize correctness over coverage. Each test should check a meaningful property of the code, with assertions that fail if the implementation is wrong. A test which runs code without making strong assertions is not useful.
 - Wherever possible reuse existing functionality within package or in existing established third-party packages rather than reinventing the wheel.
