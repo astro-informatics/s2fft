@@ -13,6 +13,18 @@
 
 ## Repository layout
 
+```
+.
+├── pyproject.toml       # project metadata, source of truth for supported versions
+├── src/s2fft/           # pure Python package (src layout)
+├── plugins/s2fft-cuda/  # compiled extension modules with vendor specific GPU kernels
+├── tests/               # flat pytest suite, test_{suite_name}.py
+├── benchmarks/          # spherical and Wigner transform benchmarks + benchmarking.py helper
+├── docs/                # Sphinx documentation sources
+├── examples/            # tutorial examples rendered with Sphinx Gallery
+├── notebooks/           # development notebooks, not aimed at users (tutorials go in examples/)
+└── .github/             # GitHub Actions workflows and GitHub specific configuration
+```
 
 ## Coding conventions
 
