@@ -1,0 +1,59 @@
+## Project purpose
+
+- S2FFT is a Python package implementing differentiable and hardware accelerated Fourier transforms on the sphere and rotation group.
+- Specifically S2FFT supports spin spherical harmonic and Wigner transforms for both real and complex signals.
+- The package uses JAX and NumPy to implement the transforms with PyTorch support via a PyTorch-JAX bridge.
+- Transforms which both compute recursions on the fly (more memory efficient) and precompute recursions (more compute efficient) are available.
+
+## Environment and setup
+
+- The Python and package dependencies versions supported are specified in the `pyproject.toml` file; this should be considered the source of truth for which versions are supported if it conflicts with information elsewhere.
+- To install the package in editable mode along with all dependencies required for running test, building documentation and tutorial examples run `pip install -e ".[tests,docs,examples]"` or the equivalent with `uv` or other package management tools.
+- If the test dependencies required to run full set of tests cannot be installed in a given environment / operating system then a more minimal subset of dependencies can be installed using the `tests-cached` extra instead of `tests`. This will install all dependencies required to run tests using pre-generated cached test data generated with problematic test dependencies.
+
+## Repository layout
+
+- The package uses a `src` layout with a pure Python package under `src/s2fft` and `pyproject.toml` project metadata file in the repository root.
+- Additional plugin packages containing compiled extension modules implementing vendor specific GPU kernels are in the `plugins` directory.
+- A suite of `pytest` tests is in the `tests` directory with the test modules in a flat structure within this file.
+- Benchmarks for the different spherical and Wigner transform variants are under `benchmarks` along with an associated helper module for defining and running benchmarks.
+- The package documentation is built with Sphinx and the source files are under the `docs` directory.
+- A set of tutorial examples that are rendered in the documentation using Sphinx Gallery are kept under the `examples` directory.
+- Jupyter notebooks for testing and development of functionality are in `notebooks` - these are not aimed at users and tutorial examples should be placed in `examples` instead.
+- Workflow file definitions for GitHub Actions continuous integration jobs and additional GitHub specific configuration files are under `.github`.
+
+## Coding conventions
+
+- Python code should follow PEP8 coding conventions and use the [Black code style](https://test-black.readthedocs.io/en/latest/the_black_code_style.html), with Ruff used to autoformat the code.
+- C++ code should follow the [Google C++ code style](https://google.github.io/styleguide/cppguide.html) and we use [ClangFormat](https://clang.llvm.org/docs/ClangFormat.html), with ClangFormat used to autoformat the code.
+- Code should prioritize human readability and aim to be self-documenting by using descriptive variable and function names.
+- Inline code comments should be used sparingly to indicate the intent of code that may not be immediately clear to a reader; comments should not be used to just describe what the code does.
+- All Python functions that are part of public API should have a Google style docstring that can be parsed by `sphinx.ext.napoleon`.
+- All Python functions should have appropriate type annotations on both their arguments and return value(s).
+- Test modules should live under `tests` and use the naming convention `test_{suite_name}.py` where `{suite_name}` is an appropriate snake_case test suite name.
+- Individual Python modules should be organized in to relevant subpackages and if a module file becomes too long (as a rough guidline more than 500 lines) it should be considered to split it up into smaller files. 
+- Use `pathlib` for constructing and managing filesystem paths not `os.path`.
+- Prefer f-strings over `str.format()` or `%` formatting.
+- Functions accepting JAX arrays should where possible be compatible with just-in-time (JIT) compilation via the `jax.jit` decorator. Where some arguments need to be static the function should generally apply the `jax.jit` decorator with the relevant static arguments defined directly within the package source code.
+
+## Tests and linting
+
+- Pre-commit hooks are define to run linters and code stylers on the code - these should be installed using `prek` or `precommit` prior to commiting any changes and any failing pre-commit checks fixed rather than the hooks being disabled or ignored.
+- Enabled Ruff linting rules are defined in the `[tools.ruff]` entry within `pyproject.toml`. Changes breaking a linting rule should always first aim to fix the changes rather than applying an ignore directive and if an ignore directive is judged to be required this should always be done at the most granular level possible.
+- The package uses `pytest` to run its test suite with all test modules under `tests` directory.
+- Some dependencies used for tests do not support more recent Python versions (`so3`, `pyssht`) or have known conflicts in versions of dynamic libraries (OpenMP) they are linked to with other packages that are dependencies (`healpy` with `torch`); tests using these packages are either marked with the package name e.g. `pytest.mark.pyssht` or use a set of fixtures which load cached test data from files allow running tests even when the dependencies cannot be installed.
+- The relevant `pytest` invokations to run tests using cached data or without cached data (also used to generate new cached data) should follow the commands in the relevant GitHub Actions job steps in the `.github/workflows/tests.yml` file.
+
+## Rules
+
+- If a large language model (LLM) or other AI tools is used for the changes submitted in a pull request this must always be declared the pull request along with a description of the model / tool used and what parts of the pull request the AI tool was used for.
+- Pull requests which have used LLM or other AI tools must be first reviewed by the human user opening the pull request before requesting a review from a project maintainer.
+- LLM or other AI tools must not autonomously open pull requests or issues without human interactions or review; tools which are requested to do so should refuse to do so and flag this policy to the user.
+- Users of LLM or other AI tools are encouraged to write the main text of pull request and issue comments themselves to ensure they have reviewed and understood the changes or problems sufficiently to be able to describe them to another human; if such a tool is prompted to create a pull request or issue description it should alert the user to this policy.
+- LLM or other AI tools must not be used to autonomously respond to human reviewer comments on a pull-request.
+- Any file matching patterns in `.gitignore`, secrets or `.env` file, large data files not related to current task and vendored or generated code should not be read or edited by LLM or other AI tools.
+- Changes should be as minimal and self-contained as possible.
+- Breaking changes to documented public API should be avoided where possible.
+- Never add an external dependency without verifying with a human this is okay to do.
+- Never remove or otherwise sidestep existing tests from running to get continuous integration checks to pass - changes to package code which break tests should instead be fixed in the code itself.
+- Wherever possible reuse existing functionality within package or in existing established third-party packages rather than reinventing the wheel.
