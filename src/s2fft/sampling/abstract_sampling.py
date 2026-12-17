@@ -1,4 +1,4 @@
-import abc
+from abc import ABC, abstractmethod
 from dataclasses import dataclass
 
 import jax
@@ -17,7 +17,7 @@ NOT_GIVEN = object()
 
 
 @dataclass(frozen=True, kw_only=True)
-class AbstractSampling(abc.ABC):
+class AbstractSampling(ABC):
     r"""
     Sampling scheme on the sphere, as a JAX pytree.
 
@@ -31,22 +31,15 @@ class AbstractSampling(abc.ABC):
     compute their own grid, so they do not read the ``thetas`` and ``weights`` fields.
 
     Args:
-        L (int): Harmonic band-limit.
-
-        spin (int, optional): Harmonic spin. Defaults to 0.
-
-        reality (bool, optional): Whether the signal on the sphere is real. Defaults to
-            False.
-
-        L_lower (int, optional): Harmonic lower-bound. Defaults to 0.
-
-        thetas (jax.Array, optional): :math:`\theta` samples. Computed from ``L`` with
+        L: Harmonic band-limit.
+        spin: Harmonic spin.
+        reality: Whether the signal on the sphere is real.
+        L_lower: Harmonic lower-bound.
+        thetas: :math:`\theta` samples. Computed from ``L`` with
             :func:`s2fft.sampling.s2_samples.thetas` when not given.
-
-        weights (jax.Array, optional): Quadrature weights per :math:`\theta` ring.
+        weights: Quadrature weights per :math:`\theta` ring.
             Computed from ``L`` with :func:`s2fft.utils.quadrature_jax.quad_weights`
             when not given.
-
     """
 
     L: int
@@ -57,7 +50,51 @@ class AbstractSampling(abc.ABC):
     weights: jax.Array = NOT_GIVEN
 
     @property
-    @abc.abstractmethod
+    @abstractmethod
+    def shape(self) -> tuple[int, ...]:
+        """Shape of a signal on this sampling."""
+
+    @abstractmethod
+    def forward_sht(self, f: jnp.ndarray, *, method: str = "jax") -> Alm:
+        """Forward spin-spherical harmonic transform."""
+
+    @abstractmethod
+    def inverse_sht(self, alm: Alm, *, method: str = "jax") -> jnp.ndarray:
+        """Inverse spin-spherical harmonic transform."""
+
+    def forward_cl(self, f: jnp.ndarray) -> jnp.ndarray:
+        """Angular power spectrum of a signal, ``forward_sht(f).cl()``."""
+        return self.forward_sht(f).cl()
+
+    @abstractmethod
+    def forward_wigner(self, f: jnp.ndarray, N: int) -> jnp.ndarray:
+        """Forward Wigner transform."""
+
+    @abstractmethod
+    def inverse_wigner(self, flmn: jnp.ndarray, N: int) -> jnp.ndarray:
+        """Inverse Wigner transform."""
+
+    @abstractmethod
+    def forward_precompute(
+        self, f: jnp.ndarray, kernel: jnp.ndarray | None = None
+    ) -> Alm:
+        """Forward transform with a precomputed kernel."""
+
+    @abstractmethod
+    def inverse_precompute(
+        self, alm: Alm, kernel: jnp.ndarray | None = None
+    ) -> jnp.ndarray:
+        """Inverse transform with a precomputed kernel."""
+
+
+class WrappedLegacySampling(AbstractSampling):
+    """Sampling scheme defined by wrapping legacy sampling code.
+
+    This class will be removed when the s2FFT refactor is completed.
+    """
+
+    @property
+    @abstractmethod
     def sampling(self) -> str:
         """Sampling string of the existing API, e.g. ``"gl"``."""
 
