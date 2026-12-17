@@ -11,7 +11,7 @@ Whenever a LLM or other AI tool is used, this use should be disclosed in the rel
 This disclosure should include:
 
 - Details of the AI tool that was used
-- Which parts of the pull requst the AI tool was used for
+- Which parts of the pull request the AI tool was used for
 
 
 # Review
