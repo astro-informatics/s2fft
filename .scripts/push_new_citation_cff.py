@@ -11,11 +11,14 @@ access_key = sys.argv[-1]
 
 git = github.Github(auth=github.Auth.Token(access_key))
 
-branch_name = "main"
-
 repo = git.get_repo("astro-informatics/s2fft")
-branch = repo.get_branch(branch_name)
-ref = repo.get_git_ref(f"heads/{branch_name}")
+branch = repo.get_branch("main")
+
+for pr in repo.get_pulls():
+    if pr.title == "Update CITATION.cff" and pr.user.login == "github-actions[bot]":
+        exit("Skipping update as there's already a PR from this script open")
+
+ref = repo.get_git_ref("heads/main")
 base_tree = repo.get_git_tree(branch.commit.sha)
 
 old_citation_file = repo.get_contents("CITATION.cff", branch.commit.sha)
