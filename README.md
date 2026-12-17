@@ -30,7 +30,7 @@ available resources and desired angular resolution $L$.
 
 ## Version 1.6
 
-[Version 1.6](https://github.com/astro-informatics/s2fft/releases/tag/v1.5.6) of s2fft
+[Version 1.6](https://github.com/astro-informatics/s2fft/releases/tag/v1.6.0) of s2fft
 is the last release before the library undergoes a major refactor. We recommend pinning
 any software that depends on s2fft to this release until the refactor is complete, as
 the public interface to s2fft may change rapidly during the refactor.
