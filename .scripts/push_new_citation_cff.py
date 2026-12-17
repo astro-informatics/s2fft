@@ -8,14 +8,18 @@ import github
 from update_citation_cff import generate_new_cff
 
 access_key = sys.argv[-1]
-
 git = github.Github(auth=github.Auth.Token(access_key))
 
-branch_name = "main"
+pr_title = "Update CITATION.cff"
 
 repo = git.get_repo("astro-informatics/s2fft")
-branch = repo.get_branch(branch_name)
-ref = repo.get_git_ref(f"heads/{branch_name}")
+branch = repo.get_branch("main")
+
+for pr in repo.get_pulls("open"):
+    if pr.title == pr_title and pr.user.login == "github-actions[bot]":
+        exit("Skipping update as there's already a PR from this script open")
+
+ref = repo.get_git_ref("heads/main")
 base_tree = repo.get_git_tree(branch.commit.sha)
 
 old_citation_file = repo.get_contents("CITATION.cff", branch.commit.sha)
@@ -37,7 +41,7 @@ repo.create_git_ref(ref=f"refs/heads/{new_branch_name}", sha=branch.commit.sha)
 
 repo.update_file(
     "CITATION.cff",
-    "Update CITATION.cff",
+    pr_title,
     new_contents,
     sha=old_citation_file.sha,
     branch=new_branch_name,
