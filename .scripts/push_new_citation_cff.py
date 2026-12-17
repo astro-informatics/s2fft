@@ -14,7 +14,7 @@ git = github.Github(auth=github.Auth.Token(access_key))
 repo = git.get_repo("astro-informatics/s2fft")
 branch = repo.get_branch("main")
 
-for pr in repo.get_pulls():
+for pr in repo.get_pulls("open"):
     if pr.title == "Update CITATION.cff" and pr.user.login == "github-actions[bot]":
         exit("Skipping update as there's already a PR from this script open")
 
