@@ -20,23 +20,23 @@ authors:
 - given-names: Matthew M.
   family-names: Graham
   alias: matt-graham
-  website: "http://matt-graham.github.io"
-  orcid: "https://orcid.org/0000-0001-9104-7960"
+  website: http://matt-graham.github.io
+  orcid: https://orcid.org/0000-0001-9104-7960
 - given-names: Sofía
   family-names: Miñano
   alias: sfmig
-  website: "https://sfmig.github.io/"
-  orcid: "https://orcid.org/0000-0001-6363-1545"
+  website: https://sfmig.github.io/
+  orcid: https://orcid.org/0000-0001-6363-1545
 - given-names: Devaraj
   family-names: Gopinathan
   alias: Devaraj-G
-  website: "https://github.com/Devaraj-G"
-  orcid: "https://orcid.org/0000-0002-0490-3229"
+  website: https://github.com/Devaraj-G
+  orcid: https://orcid.org/0000-0002-0490-3229
 - given-names: Francois
   family-names: Lanusse
   alias: EiffL
   website: http://flanusse.net
-  orcid: "https://orcid.org/0000-0001-7956-0542"
+  orcid: https://orcid.org/0000-0001-7956-0542
 - given-names: Ikko Eltociear
   family-names: Ashimine
   alias: eltociear
@@ -56,18 +56,18 @@ authors:
 - given-names: Wassim
   family-names: KABALAN
   alias: ASKabalan
-  website: "https://askabalan.github.io/"
-  orcid: "https://orcid.org/0009-0001-6501-4564"
+  website: https://askabalan.github.io/
+  orcid: https://orcid.org/0009-0001-6501-4564
 - given-names: Mayeul
   family-names: d'Avezac
   alias: mdavezac
-  website: "https://github.com/mdavezac"
-  orcid: "https://orcid.org/0000-0002-2615-8397"
+  website: https://github.com/mdavezac
+  orcid: https://orcid.org/0000-0002-2615-8397
 - given-names: William
   family-names: Graham
   alias: willGraham01
-  website: "https://willgraham01.github.io/"
-  orcid: "https://orcid.org/0000-0003-0058-263X"
+  website: https://willgraham01.github.io/
+  orcid: https://orcid.org/0000-0003-0058-263X
 - given-names: Artem
   family-names: Basyrov
   alias: ArtemBasyrov
@@ -79,8 +79,8 @@ authors:
 - given-names: Matthew
   family-names: Scroggs
   alias: mscroggs
-  website: "https://mscroggs.co.uk"
-  orcid: "https://orcid.org/0000-0002-4658-2443"
+  website: https://mscroggs.co.uk
+  orcid: https://orcid.org/0000-0002-4658-2443
 - given-names: Anže
   family-names: Slosar
   alias: slosar
@@ -88,8 +88,8 @@ authors:
 - given-names: Patrick
   family-names: Roddy
   alias: paddyroddy
-  website: "https://paddyroddy.github.io"
-  orcid: "https://orcid.org/0000-0002-6271-1700"
+  website: https://paddyroddy.github.io
+  orcid: https://orcid.org/0000-0002-6271-1700
 - given-names: Mark
   family-names: Santos
   alias: markksantos
@@ -97,8 +97,8 @@ authors:
 - given-names: Muhtasim Munif
   family-names: Fahim
   alias: Muhtasim-Munif-Fahim
-  website: "http://fahim.bd"
-  orcid: "https://orcid.org/0009-0007-5008-2883"
+  website: http://fahim.bd
+  orcid: https://orcid.org/0009-0007-5008-2883
 repository-code: https://github.com/astro-informatics/s2fft
 url: https://astro-informatics.github.io/s2fft
 license: MIT
