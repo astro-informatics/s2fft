@@ -4,7 +4,7 @@ from functools import partial
 import jax
 import jax.numpy as jnp
 
-from s2fft.sampling.abstract_sampling import AbstractSampling
+from s2fft.sampling.abstract_sampling import WrappedLegacySampling
 from s2fft.sampling.alm import Alm
 
 NOT_IMPLEMENTED = "Octahedral Gaussian sampling is not implemented yet (#434)."
@@ -16,7 +16,7 @@ NOT_IMPLEMENTED = "Octahedral Gaussian sampling is not implemented yet (#434)."
     meta_fields=["L", "N", "spin", "reality", "L_lower"],
 )
 @dataclass(frozen=True, kw_only=True)
-class OctahedralGaussianSampling(AbstractSampling):
+class OctahedralGaussianSampling(WrappedLegacySampling):
     """
     Octahedral Gaussian sampling (#434). Not implemented: every
     method raises NotImplementedError, construction included.

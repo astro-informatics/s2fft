@@ -4,7 +4,7 @@ from typing import ClassVar
 
 import jax
 
-from s2fft.sampling.abstract_sampling import AbstractSampling
+from s2fft.sampling.abstract_sampling import WrappedLegacySampling
 
 
 @partial(
@@ -13,7 +13,7 @@ from s2fft.sampling.abstract_sampling import AbstractSampling
     meta_fields=["L", "spin", "reality", "L_lower"],
 )
 @dataclass(frozen=True, kw_only=True)
-class ClenshawCurtisSampling(AbstractSampling):
+class ClenshawCurtisSampling(WrappedLegacySampling):
     """Clenshaw-Curtis (CC): ``sampling="cc"`` in the existing API."""
 
     sampling: ClassVar[str] = "cc"

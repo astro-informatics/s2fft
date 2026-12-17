@@ -7,7 +7,7 @@ import jax.numpy as jnp
 
 from s2fft.precompute_transforms import spherical as precompute_spherical
 from s2fft.sampling import s2_samples
-from s2fft.sampling.abstract_sampling import NOT_GIVEN, AbstractSampling
+from s2fft.sampling.abstract_sampling import NOT_GIVEN, WrappedLegacySampling
 from s2fft.sampling.alm import Alm
 from s2fft.transforms import spherical, wigner
 from s2fft.utils import quadrature_jax
@@ -19,11 +19,11 @@ from s2fft.utils import quadrature_jax
     meta_fields=["L", "nside", "spin", "reality", "L_lower"],
 )
 @dataclass(frozen=True, kw_only=True)
-class HealpixSampling(AbstractSampling):
+class HealpixSampling(WrappedLegacySampling):
     """
     HEALPix: ``sampling="healpix"`` in the existing API.
 
-    Each method makes the call of :class:`AbstractSampling` with ``nside`` added.
+    Each method makes the call of :class:`WrappedLegacySampling` with ``nside`` added.
 
     Args:
         nside (int): HEALPix Nside resolution parameter.

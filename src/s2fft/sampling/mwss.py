@@ -4,7 +4,7 @@ from typing import ClassVar
 
 import jax
 
-from s2fft.sampling.abstract_sampling import AbstractSampling
+from s2fft.sampling.abstract_sampling import WrappedLegacySampling
 
 
 @partial(
@@ -13,7 +13,7 @@ from s2fft.sampling.abstract_sampling import AbstractSampling
     meta_fields=["L", "spin", "reality", "L_lower"],
 )
 @dataclass(frozen=True, kw_only=True)
-class MWSSSampling(AbstractSampling):
+class MWSSSampling(WrappedLegacySampling):
     """McEwen & Wiaux Symmetric Sampling (MWSS): ``sampling="mwss"`` in the existing API."""
 
     sampling: ClassVar[str] = "mwss"
