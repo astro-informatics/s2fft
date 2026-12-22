@@ -10,6 +10,7 @@ from s2fft.recursions.price_mcewen import (
     generate_precomputes_wigner,
     generate_precomputes_wigner_jax,
 )
+from s2fft.sampling import s2_samples as samples
 from s2fft.transforms import wigner
 
 jax.config.update("jax_enable_x64", True)
@@ -153,3 +154,38 @@ def test_sampling_ssht_backend_exceptions(flmn_generator):
 
     with pytest.raises(ValueError):
         wigner.forward(f, L, N, sampling="healpix", method="jax_ssht")
+
+
+@pytest.mark.parametrize(
+    "sampling, n_gauss", [("octahedral", 8), ("reduced_gaussian", 320)]
+)
+@pytest.mark.parametrize("reality", reality_to_test)
+def test_wigner_transform_reduced_gaussian(
+    flmn_generator, sampling: str, n_gauss: int, reality: bool
+):
+    # At L = 8 every ring of O8 and N320 keeps all the orders |m| < L, so the spherical
+    # transform of each n is exact and the round trip recovers flmn.
+    L = 8
+    N = 3
+    flmn = flmn_generator(L=L, N=N, reality=reality)
+    f = wigner.inverse(
+        flmn, L, N, sampling=sampling, method="jax", reality=reality, n_gauss=n_gauss
+    )
+    assert f.shape == (2 * N - 1, *samples.f_shape(L, sampling, n_gauss=n_gauss))
+    flmn_recov = wigner.forward(
+        f, L, N, sampling=sampling, method="jax", reality=reality, n_gauss=n_gauss
+    )
+    np.testing.assert_allclose(flmn_recov, flmn, rtol=0, atol=1e-12)
+
+
+def test_reduced_gaussian_exceptions():
+    L = 8
+    N = 3
+    flmn = np.zeros((2 * N - 1, L, 2 * L - 1), dtype=np.complex128)
+    f = np.zeros((2 * N - 1, *samples.f_shape(L, "octahedral", n_gauss=8)))
+
+    with pytest.raises(ValueError, match="does not support"):
+        wigner.inverse(flmn, L, N, sampling="octahedral", method="numpy", n_gauss=8)
+
+    with pytest.raises(ValueError, match="does not support"):
+        wigner.forward(f, L, N, sampling="octahedral", method="jax_ssht", n_gauss=8)

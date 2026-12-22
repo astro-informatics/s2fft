@@ -199,6 +199,90 @@ def test_healpix_forward_custom_gradients(
     check_grads(func, (f,), order=1, modes=("rev"))
 
 
+@pytest.mark.parametrize("L_lower", L_lower_to_test)
+@pytest.mark.parametrize("spin", spin_to_test)
+@pytest.mark.parametrize("reality", reality_to_test)
+@pytest.mark.filterwarnings("ignore::RuntimeWarning")
+def test_reduced_gaussian_inverse_custom_gradients(
+    flm_generator,
+    L_lower: int,
+    spin: int,
+    reality: bool,
+):
+    # O8 at L = 16 drops orders on the rings next to the poles
+    sampling = "octahedral"
+    n_gauss = 8
+    L = 16
+
+    flm = flm_generator(L=L, L_lower=L_lower, spin=spin, reality=reality)
+    flm_target = flm_generator(L=L, L_lower=L_lower, spin=spin, reality=reality)
+    f_target = spherical.inverse_jax(
+        flm_target,
+        L,
+        L_lower=L_lower,
+        spin=spin,
+        sampling=sampling,
+        reality=reality,
+        n_gauss=n_gauss,
+    )
+
+    def func(flm):
+        f = spherical.inverse_jax(
+            flm,
+            L,
+            spin=spin,
+            L_lower=L_lower,
+            reality=reality,
+            sampling=sampling,
+            n_gauss=n_gauss,
+        )
+        return jnp.sum(jnp.abs(f - f_target) ** 2)
+
+    check_grads(func, (flm,), order=1, modes=("rev"))
+
+
+@pytest.mark.parametrize("L_lower", L_lower_to_test)
+@pytest.mark.parametrize("spin", spin_to_test)
+@pytest.mark.parametrize("reality", reality_to_test)
+@pytest.mark.filterwarnings("ignore::RuntimeWarning")
+def test_reduced_gaussian_forward_custom_gradients(
+    flm_generator,
+    L_lower: int,
+    spin: int,
+    reality: bool,
+):
+    # O8 at L = 16 drops orders on the rings next to the poles
+    sampling = "octahedral"
+    n_gauss = 8
+    L = 16
+
+    flm_target = flm_generator(L=L, L_lower=L_lower, spin=spin, reality=reality)
+    flm = flm_generator(L=L, L_lower=L_lower, spin=spin, reality=reality)
+    f = spherical.inverse_jax(
+        flm,
+        L,
+        L_lower=L_lower,
+        spin=spin,
+        sampling=sampling,
+        reality=reality,
+        n_gauss=n_gauss,
+    )
+
+    def func(f):
+        flm = spherical.forward_jax(
+            f,
+            L,
+            spin=spin,
+            L_lower=L_lower,
+            reality=reality,
+            sampling=sampling,
+            n_gauss=n_gauss,
+        )
+        return jnp.sum(jnp.abs(flm - flm_target) ** 2)
+
+    check_grads(func, (f,), order=1, modes=("rev"))
+
+
 @pytest.mark.pyssht
 @pytest.mark.parametrize("L", L_to_test)
 @pytest.mark.parametrize("L_lower", L_lower_to_test)

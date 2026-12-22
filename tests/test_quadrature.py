@@ -179,3 +179,41 @@ def test_quadrature_weights(sampling, L_or_nside, quadrature_module):
         assert np.isclose(
             (weights * samples.nphi_equiang(L, sampling)).sum(), 4 * np.pi
         )
+
+
+@pytest.mark.parametrize(
+    "sampling, n_gauss",
+    [("octahedral", 1), ("octahedral", 8), ("reduced_gaussian", 320)],
+)
+@pytest.mark.parametrize("quadrature_module", [quadrature, quadrature_jax])
+def test_quadrature_weights_reduced_gaussian(sampling, n_gauss, quadrature_module):
+    L = 8
+    nphi = samples.nphi_reduced_gaussian(sampling, n_gauss)
+    weights = quadrature_module.quad_weights(L=L, sampling=sampling, n_gauss=n_gauss)
+    assert weights.shape == (2 * n_gauss,)
+    assert np.all(weights > 0)
+    # One weight per ring, that of every sample of the ring, so the weights times the
+    # ring sizes sum to the area of the unit sphere
+    np.testing.assert_allclose((weights * nphi).sum(), 4 * np.pi, rtol=1e-13)
+    # The 2N Gauss-Legendre rings integrate cos^2(theta) exactly, and cos(2 phi) sums to
+    # zero on every ring, so the integral of cos^2(theta) + sin^2(theta) cos(2 phi) over
+    # the sphere is 4 pi / 3
+    thetas = samples.thetas(L, sampling, n_gauss=n_gauss)
+    integral = sum(
+        weights[t]
+        * np.sum(
+            np.cos(theta) ** 2
+            + np.sin(theta) ** 2
+            * np.cos(2 * samples.phis_ring_reduced_gaussian(t, sampling, n_gauss))
+        )
+        for t, theta in enumerate(thetas)
+    )
+    np.testing.assert_allclose(integral, 4 * np.pi / 3, rtol=1e-13)
+    np.testing.assert_array_equal(
+        quadrature_module.quad_weights_transform(
+            L=L, sampling=sampling, n_gauss=n_gauss
+        ),
+        weights,
+    )
+    with pytest.raises(ValueError):
+        quadrature_module.quad_weights(L=L, sampling=sampling)
