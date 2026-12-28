@@ -4,156 +4,86 @@ from typing import ClassVar
 
 import jax
 import jax.numpy as jnp
+import numpy as np
 
-from s2fft.precompute_transforms import spherical as precompute_spherical
 from s2fft.sampling import s2_samples
-from s2fft.sampling.abstract_sampling import NOT_GIVEN, WrappedLegacySampling
-from s2fft.sampling.alm import Alm
-from s2fft.transforms import spherical, wigner
-from s2fft.utils import quadrature_jax
+from s2fft.sampling.abstract_sampling import AbstractReducedSampling, SHTMethod
+from s2fft.utils import healpix_ffts, quadrature_jax
 
 
-@partial(
-    jax.tree_util.register_dataclass,
-    data_fields=["thetas", "weights"],
-    meta_fields=["L", "nside", "spin", "reality", "L_lower"],
-)
+@partial(jax.tree_util.register_dataclass, data_fields=[], meta_fields=["nside"])
 @dataclass(frozen=True, kw_only=True)
-class HealpixSampling(WrappedLegacySampling):
+class HealpixSampling(AbstractReducedSampling):
     """
-    HEALPix: ``sampling="healpix"`` in the existing API.
-
-    Each method makes the call of :class:`WrappedLegacySampling` with ``nside`` added.
+    HEALPix, in ring order. The quadrature is approximate at every band-limit.
 
     Args:
-        nside (int): HEALPix Nside resolution parameter.
+        nside: HEALPix Nside resolution parameter.
 
     """
 
     sampling: ClassVar[str] = "healpix"
     nside: int
-
-    def __post_init__(self):
-        """Compute thetas and weights from L when they were not given."""
-        if self.thetas is NOT_GIVEN:
-            object.__setattr__(
-                self,
-                "thetas",
-                jnp.asarray(s2_samples.thetas(self.L, "healpix", self.nside)),
-            )
-        if self.weights is NOT_GIVEN:
-            object.__setattr__(
-                self,
-                "weights",
-                quadrature_jax.quad_weights(self.L, "healpix", self.nside),
-            )
+    includes_north_pole: ClassVar[bool] = False
+    includes_south_pole: ClassVar[bool] = False
+    is_equiangular: ClassVar[bool] = False
+    uses_periodic_extension: ClassVar[bool] = False
+    nyquist_offset: ClassVar[int] = 1
 
     @property
-    def shape(self) -> tuple[int, ...]:
-        """Shape of a signal on this sampling, :math:`(12 N_{side}^2,)`."""
-        return s2_samples.f_shape(self.L, "healpix", self.nside)
+    def n_theta(self) -> int:
+        r"""Number of rings, :math:`4 N_{side} - 1`."""
+        return 4 * self.nside - 1
 
-    def forward_sht(self, f: jnp.ndarray, iter: int = 0, *, method: str = "jax") -> Alm:
-        """
-        Forward spin-spherical harmonic transform, via :func:`spherical.forward`, with
-        ``iter`` iterations of iterative refinement. ``method`` is ``"jax"``, or
-        ``"jax_cuda"`` for the HEALPix FFT of the s2fft CUDA plug-in.
-        """
-        if method not in ("jax", "jax_cuda"):
-            raise ValueError(f"method must be 'jax' or 'jax_cuda', got {method!r}.")
-        flm = spherical.forward(
-            f,
-            self.L,
-            spin=self.spin,
-            nside=self.nside,
-            sampling="healpix",
-            method=method,
-            reality=self.reality,
-            L_lower=self.L_lower,
-            iter=iter,
-        )
-        return Alm(array=flm, L=self.L, spin=self.spin, reality=self.reality)
+    @property
+    def thetas(self) -> jax.Array:
+        r"""Co-latitudes, from :func:`s2fft.sampling.s2_samples.thetas`."""
+        return jnp.asarray(s2_samples.thetas(sampling="healpix", nside=self.nside))
 
-    def inverse_sht(self, alm: Alm, *, method: str = "jax") -> jnp.ndarray:
-        """
-        Inverse spin-spherical harmonic transform, via :func:`spherical.inverse`.
-        ``method`` is ``"jax"``, or ``"jax_cuda"`` for the HEALPix FFT of the s2fft
-        CUDA plug-in.
-        """
-        if method not in ("jax", "jax_cuda"):
-            raise ValueError(f"method must be 'jax' or 'jax_cuda', got {method!r}.")
-        return spherical.inverse(
-            alm.array,
-            self.L,
-            spin=self.spin,
-            nside=self.nside,
-            sampling="healpix",
-            method=method,
-            reality=self.reality,
-            L_lower=self.L_lower,
-        )
+    @property
+    def n_phi(self) -> np.ndarray:
+        """Number of longitudes of each ring."""
+        rings = range(self.n_theta)
+        return np.array([s2_samples.nphi_ring(t, self.nside) for t in rings])
 
-    def forward_wigner(self, f: jnp.ndarray, N: int) -> jnp.ndarray:
-        """Forward Wigner transform, via :func:`wigner.forward`."""
-        return wigner.forward(
-            f,
-            self.L,
-            N,
-            nside=self.nside,
-            sampling="healpix",
-            method="jax",
-            reality=self.reality,
-            L_lower=self.L_lower,
-        )
+    @property
+    def phis(self) -> list[jax.Array]:
+        """Longitudes of the samples of each ring."""
+        rings = range(self.n_theta)
+        return [jnp.asarray(s2_samples.phis_ring(t, self.nside)) for t in rings]
 
-    def inverse_wigner(self, flmn: jnp.ndarray, N: int) -> jnp.ndarray:
-        """Inverse Wigner transform, via :func:`wigner.inverse`."""
-        return wigner.inverse(
-            flmn,
-            self.L,
-            N,
-            nside=self.nside,
-            sampling="healpix",
-            method="jax",
-            reality=self.reality,
-            L_lower=self.L_lower,
-        )
+    @property
+    def f_shape(self) -> tuple[int]:
+        r"""Number of pixels, :math:`12 N_{side}^2`."""
+        return (12 * self.nside**2,)
 
-    def forward_precompute(
-        self, f: jnp.ndarray, kernel: jnp.ndarray | None = None
-    ) -> Alm:
-        """
-        Forward transform with a precomputed kernel, via
-        :func:`s2fft.precompute_transforms.spherical.forward`. The kernel is built
-        when not given. ``L_lower`` is not used: the precompute transforms take none.
-        """
-        flm = precompute_spherical.forward(
-            f,
-            self.L,
-            spin=self.spin,
-            kernel=kernel,
-            sampling="healpix",
-            reality=self.reality,
-            method="jax",
-            nside=self.nside,
-        )
-        return Alm(array=flm, L=self.L, spin=self.spin, reality=self.reality)
+    def quadrature_weights(self, L: int) -> jax.Array:
+        """Area of a pixel, from :func:`quadrature_jax.quad_weights_hp`."""
+        return quadrature_jax.quad_weights_hp(self.nside)
 
-    def inverse_precompute(
-        self, alm: Alm, kernel: jnp.ndarray | None = None
-    ) -> jnp.ndarray:
-        """
-        Inverse transform with a precomputed kernel, via
-        :func:`s2fft.precompute_transforms.spherical.inverse`. The kernel is built
-        when not given. ``L_lower`` is not used: the precompute transforms take none.
-        """
-        return precompute_spherical.inverse(
-            alm.array,
-            self.L,
-            spin=self.spin,
-            kernel=kernel,
-            sampling="healpix",
-            reality=self.reality,
-            method="jax",
-            nside=self.nside,
-        )
+    def longitudinal_fft(
+        self,
+        f: jax.Array,
+        L: int,
+        reality: bool = False,
+        method: SHTMethod = SHTMethod.JAX,
+    ) -> jax.Array:
+        """HEALPix FFT, with the phase of the first longitude of each ring removed."""
+        backend = "cuda" if method == SHTMethod.JAX_CUDA else "jax"
+        ftm = healpix_ffts.healpix_fft(f, L, self.nside, backend, reality)
+        phase_shifts = healpix_ffts.ring_phase_shifts_hp_jax(L, self.nside, True)
+        return ftm.at[:, self.nyquist_offset :].multiply(phase_shifts)
+
+    def longitudinal_ifft(
+        self,
+        ftm: jax.Array,
+        L: int,
+        reality: bool = False,
+        method: SHTMethod = SHTMethod.JAX,
+    ) -> jax.Array:
+        """HEALPix inverse FFT, with the phase of the first longitude of each ring."""
+        backend = "cuda" if method == SHTMethod.JAX_CUDA else "jax"
+        phase_shifts = healpix_ffts.ring_phase_shifts_hp_jax(L, self.nside, False)
+        ftm = ftm.at[:, self.nyquist_offset :].multiply(phase_shifts)
+        f = healpix_ffts.healpix_ifft(ftm, L, self.nside, backend, reality)
+        return jnp.real(f) if reality else f

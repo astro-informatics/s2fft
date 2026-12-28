@@ -8,8 +8,8 @@ from .recursions.price_mcewen import (
     generate_precomputes_wigner,
     generate_precomputes_wigner_jax,
 )
-from .sampling.abstract_sampling import AbstractSampling
-from .sampling.alm import Alm
+from .sampling.abstract_sampling import AbstractSampling, SHTMethod
+from .sampling.alm import Alm, AlmLayout
 from .sampling.clenshaw_curtis import ClenshawCurtisSampling
 from .sampling.driscoll_healy import DriscollHealySampling
 from .sampling.fejer2 import Fejer2Sampling
@@ -19,7 +19,8 @@ from .sampling.mw import MWSampling
 from .sampling.mwss import MWSSSampling
 from .sampling.octahedral_gaussian import OctahedralGaussianSampling
 from .sampling.reduced_gaussian import ReducedGaussianSampling
-from .transforms import wigner
+from .sampling.schemes import sampling_scheme_with_default_dimensions
+from .transforms import sht, wigner
 from .transforms.spherical import (
     forward,
     forward_jax,

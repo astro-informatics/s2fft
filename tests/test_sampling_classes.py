@@ -1,12 +1,17 @@
+import warnings
+from functools import partial
+
 import jax
+import jax.numpy as jnp
 import numpy as np
 import pytest
+from jax.test_util import check_grads
 
 import s2fft
-from s2fft.precompute_transforms import spherical as precompute_spherical
 from s2fft.sampling import reindex, s2_samples
-from s2fft.transforms import wigner
+from s2fft.transforms import sht
 from s2fft.utils import quadrature_jax, rotation
+from s2fft.utils.iterative_refinement import forward_with_iterative_refinement
 
 jax.config.update("jax_enable_x64", True)
 
@@ -14,188 +19,217 @@ L_to_test = [6, 7]
 spin_to_test = [-2, 0, 1]
 reality_to_test = [False, True]
 sampling_to_test = ["mw", "mwss", "dh", "gl", "cc", "f2", "healpix"]
-wigner_sampling_to_test = ["mw", "mwss", "dh", "gl", "healpix"]
 
-equiangular_classes = {
-    "mw": s2fft.MWSampling,
-    "mwss": s2fft.MWSSSampling,
-    "dh": s2fft.DriscollHealySampling,
-    "gl": s2fft.GaussLegendreSampling,
-    "cc": s2fft.ClenshawCurtisSampling,
-    "f2": s2fft.Fejer2Sampling,
-}
+# More rings and longitudes than band-limit 8 needs. MW and MWSS have one n_phi for each
+# n_theta. For the others, n_phi is even where the string based API makes it odd, and odd
+# where it is even.
+large_samplings = [
+    s2fft.MWSampling(n_theta=9, n_phi=17),
+    s2fft.MWSSSampling(n_theta=11, n_phi=20),
+    s2fft.DriscollHealySampling(n_theta=18, n_phi=18),
+    s2fft.GaussLegendreSampling(n_theta=9, n_phi=18),
+    s2fft.ClenshawCurtisSampling(n_theta=17, n_phi=17),
+    s2fft.Fejer2Sampling(n_theta=17, n_phi=17),
+]
 
 
-def build_sampling(sampling: str, L: int, spin: int, reality: bool):
+def build_sampling(sampling: str, L: int):
     """
-    Sampling object and its nside (None for equiangular schemes). HEALPix needs
+    Sampling object, band-limit and nside (None for the full grids). HEALPix needs
     L >= 2 nside (healpix_ifft), so it takes nside 4 and 5 with L = 2 nside, the nside
     values of test_spherical_transform.py.
     """
+    nside = None
     if sampling == "healpix":
         nside = {6: 4, 7: 5}[L]
-        return s2fft.HealpixSampling(
-            L=2 * nside, nside=nside, spin=spin, reality=reality
-        ), nside
-    return equiangular_classes[sampling](L=L, spin=spin, reality=reality), None
+        L = 2 * nside
+    return s2fft.sampling_scheme_with_default_dimensions(sampling, L, nside), L, nside
+
+
+@pytest.mark.parametrize("L, L_lower", [(6, 0), (7, 2)])
+@pytest.mark.parametrize(
+    "spin, reality", [(-2, False), (0, False), (1, False), (0, True)]
+)
+@pytest.mark.parametrize("sampling", sampling_to_test)
+@pytest.mark.filterwarnings("ignore::RuntimeWarning")
+def test_sht_matches_string_api(flm_generator, L, L_lower, spin, sampling, reality):
+    s, L, nside = build_sampling(sampling, L)
+    args = (L, spin, nside, sampling, "jax", reality)
+    flm = flm_generator(L=L, spin=spin, reality=reality)
+
+    f = sht.inverse(flm, L, s, spin, reality, L_lower)
+    f_old = s2fft.inverse(flm, *args, L_lower=L_lower)
+    assert f.shape == s.f_shape
+    assert jnp.isrealobj(f) == reality
+    np.testing.assert_allclose(f, f_old, atol=1e-13)
+
+    flm_new = sht.forward(f, L, s, spin, reality, L_lower)
+    flm_old = s2fft.forward(f, *args, L_lower=L_lower, iter=0)
+    np.testing.assert_allclose(flm_new, flm_old, atol=1e-13)
+
+
+@pytest.mark.parametrize("reality", reality_to_test)
+@pytest.mark.parametrize("spin", spin_to_test)
+@pytest.mark.parametrize("sampling", sampling_to_test)
+@pytest.mark.filterwarnings("ignore::RuntimeWarning")
+def test_forward_noise_matches_string_api(rng, spin, sampling, reality):
+    # The signal is not band-limited: the Nyquist modes of the grid are not zero.
+    s, L, nside = build_sampling(sampling, 6)
+    f = rng.standard_normal(s.f_shape)
+    flm_new = sht.forward(f, L, s, spin, reality)
+    flm_old = s2fft.forward(f, L, spin, nside, sampling, "jax", reality, iter=0)
+    np.testing.assert_allclose(flm_new, flm_old, atol=1e-13)
+
+
+@pytest.mark.parametrize("spin", spin_to_test)
+@pytest.mark.parametrize("s", large_samplings, ids=lambda s: type(s).__name__)
+def test_sht_band_limit_below_the_grid(flm_generator, spin, s):
+    L, L_signal = 5, 8
+    flm = flm_generator(L=L_signal, spin=spin)
+    low = (slice(L), slice(L_signal - L, L_signal + L - 1))
+    f = sht.inverse(flm, L_signal, s, spin)
+    np.testing.assert_allclose(sht.forward(f, L_signal, s, spin), flm, atol=1e-13)
+    np.testing.assert_allclose(sht.forward(f, L, s, spin), flm[low], atol=1e-13)
+
+    flm_padded = np.zeros_like(flm)
+    flm_padded[low] = flm[low]
+    np.testing.assert_allclose(
+        sht.inverse(flm[low], L, s, spin),
+        sht.inverse(flm_padded, L_signal, s, spin),
+        atol=1e-13,
+    )
+
+
+@pytest.mark.parametrize("sampling", sampling_to_test)
+def test_sht_vmap_over_spin(flm_generator, sampling):
+    s, L, _ = build_sampling(sampling, 6)
+    spins = np.array(spin_to_test)
+    flms = np.stack([flm_generator(L=L, spin=spin) for spin in spin_to_test])
+    fs = jax.vmap(lambda flm, spin: sht.inverse(flm, L, s, spin))(flms, spins)
+    flms_new = jax.vmap(lambda f, spin: sht.forward(f, L, s, spin))(fs, spins)
+    for flm, f, flm_new, spin in zip(flms, fs, flms_new, spin_to_test, strict=True):
+        np.testing.assert_allclose(f, sht.inverse(flm, L, s, spin), atol=1e-13)
+        np.testing.assert_allclose(flm_new, sht.forward(f, L, s, spin), atol=1e-13)
+
+
+@pytest.mark.parametrize("sampling", sampling_to_test)
+@pytest.mark.parametrize("reality", reality_to_test)
+def test_sht_gradients(flm_generator, sampling, reality):
+    s, L, _ = build_sampling(sampling, 6)
+    flm = flm_generator(L=L, reality=reality)
+    flm_target = flm_generator(L=L, reality=reality)
+    f = sht.inverse(flm, L, s, reality=reality)
+    f_target = sht.inverse(flm_target, L, s, reality=reality)
+
+    def inverse_loss(flm):
+        f = sht.inverse(flm, L, s, reality=reality)
+        return jnp.sum(jnp.abs(f - f_target) ** 2)
+
+    def forward_loss(f):
+        flm = sht.forward(f, L, s, reality=reality)
+        return jnp.sum(jnp.abs(flm - flm_target) ** 2)
+
+    check_grads(inverse_loss, (flm,), order=1, modes=("rev",))
+    check_grads(forward_loss, (f,), order=1, modes=("rev",))
+
+
+@pytest.mark.filterwarnings("ignore::RuntimeWarning")
+def test_healpix_iterative_refinement_matches_string_api(flm_generator):
+    s, L, nside = build_sampling("healpix", 6)
+    f = sht.inverse(flm_generator(L=L), L, s)
+    flm = forward_with_iterative_refinement(
+        f=f,
+        n_iter=2,
+        forward_function=partial(sht.forward, L=L, sampling=s),
+        backward_function=partial(sht.inverse, L=L, sampling=s),
+    )
+    flm_old = s2fft.forward(f, L, 0, nside, "healpix", "jax", iter=2)
+    np.testing.assert_allclose(flm, flm_old, atol=1e-13)
+
+
+def test_sht_method(flm_generator):
+    # jax_cuda changes only the HEALPix FFT, so on a full grid it runs on any device.
+    s, L, _ = build_sampling("gl", 6)
+    flm = flm_generator(L=L)
+    f = sht.inverse(flm, L, s)
+    np.testing.assert_array_equal(sht.inverse(flm, L, s, method="jax_cuda"), f)
+    np.testing.assert_array_equal(
+        sht.forward(f, L, s, method="jax_cuda"), sht.forward(f, L, s)
+    )
+    with pytest.raises(ValueError):
+        sht.inverse(flm, L, s, method="numpy")
+    with pytest.raises(ValueError):
+        sht.forward(f, L, s, method="torch")
+
+
+@pytest.mark.parametrize("name", ["forward", "inverse"])
+def test_string_api_deprecated(name: str):
+    # The old transform warns once and points at its caller, the new one never warns
+    s = s2fft.MWSampling(n_theta=6, n_phi=11)
+    x = jnp.zeros((6, 11), dtype=jnp.complex128)
+    with warnings.catch_warnings(record=True) as record:
+        warnings.simplefilter("always")
+        getattr(s2fft, name)(x, 6, method="jax")
+        getattr(sht, name)(x, 6, s)
+    deprecations = [w for w in record if "s2fft." in str(w.message)]
+    assert len(deprecations) == 1
+    assert deprecations[0].category is DeprecationWarning
+    assert deprecations[0].filename == __file__
+    assert f"use s2fft.sht.{name} " in str(deprecations[0].message)
+
+
+def test_invalid_dimensions():
+    with pytest.raises(ValueError):
+        s2fft.DriscollHealySampling(n_theta=7, n_phi=13)
+    with pytest.raises(ValueError):
+        s2fft.ClenshawCurtisSampling(n_theta=8, n_phi=14)
+    with pytest.raises(ValueError):
+        s2fft.Fejer2Sampling(n_theta=8, n_phi=14)
+    s = s2fft.GaussLegendreSampling(n_theta=6, n_phi=10)
+    with pytest.raises(ValueError):
+        sht.inverse(np.zeros((6, 11), dtype=np.complex128), 6, s)
+    with pytest.raises(ValueError):
+        sht.forward(np.zeros((6, 10)), 6, s)
+    with pytest.raises(ValueError):
+        sht.forward(np.zeros((6, 11)), 5, s)
+    for s in (
+        s2fft.MWSampling(n_theta=6, n_phi=12),
+        s2fft.MWSSSampling(n_theta=7, n_phi=13),
+    ):
+        with pytest.raises(ValueError):
+            sht.forward(np.zeros(s.f_shape), 6, s)
 
 
 @pytest.mark.parametrize("L", L_to_test)
-@pytest.mark.parametrize("spin", spin_to_test)
 @pytest.mark.parametrize("sampling", sampling_to_test)
-@pytest.mark.parametrize("reality", reality_to_test)
-@pytest.mark.filterwarnings("ignore::RuntimeWarning")
-def test_sht_matches_old_api(flm_generator, L, spin, sampling, reality):
-    if reality and spin != 0:
-        pytest.skip("generate_flm does not give a real signal at spin != 0.")
-    s, nside = build_sampling(sampling, L, spin, reality)
-    flm = flm_generator(L=s.L, spin=spin, reality=reality)
-
-    f_old = s2fft.inverse(
-        flm, s.L, spin, nside, sampling, method="jax", reality=reality
+def test_geometry_matches_string_api(L, sampling):
+    s, L, nside = build_sampling(sampling, L)
+    np.testing.assert_array_equal(s.thetas, s2_samples.thetas(L, sampling, nside))
+    np.testing.assert_allclose(
+        s.quadrature_weights(L),
+        quadrature_jax.quad_weights(L, sampling, nside),
+        rtol=1e-15,
     )
-    f_new = s.inverse_sht(s2fft.Alm(array=flm, L=s.L, spin=spin, reality=reality))
-    np.testing.assert_array_equal(f_new, f_old)
-
-    flm_old = s2fft.forward(
-        f_old, s.L, spin, nside, sampling, method="jax", reality=reality
-    )
-    alm = s.forward_sht(f_old)
-    assert (alm.L, alm.spin, alm.reality, alm.layout) == (s.L, spin, reality, "2d")
-    np.testing.assert_array_equal(alm.array, flm_old)
-
+    assert s.f_shape == s2_samples.f_shape(L, sampling, nside)
+    assert s.ftm_shape(L) == s2_samples.ftm_shape(L, sampling, nside)
+    assert s.includes_north_pole == s2_samples.includes_north_pole(sampling)
+    assert s.includes_south_pole == s2_samples.includes_south_pole(sampling)
+    assert s.is_equiangular == s2_samples.is_equiangular_in_theta(sampling)
     if sampling == "healpix":
-        flm_old_iter = s2fft.forward(
-            f_old, s.L, spin, nside, sampling, method="jax", reality=reality, iter=2
-        )
-        np.testing.assert_array_equal(s.forward_sht(f_old, iter=2).array, flm_old_iter)
-
-
-@pytest.mark.parametrize("L", L_to_test)
-@pytest.mark.parametrize("sampling", list(equiangular_classes))
-@pytest.mark.filterwarnings("ignore::RuntimeWarning")
-def test_sht_method_jax_cuda_matches_old_api(flm_generator, L, sampling):
-    # jax_cuda changes only the HEALPix FFT, so on an equiangular sampling it runs on
-    # any device and must match the old API called with the same method.
-    s, nside = build_sampling(sampling, L, 0, False)
-    flm = flm_generator(L=s.L)
-    f_old = s2fft.inverse(flm, s.L, 0, nside, sampling, method="jax_cuda")
-    f_new = s.inverse_sht(s2fft.Alm(array=flm, L=s.L), method="jax_cuda")
-    np.testing.assert_array_equal(f_new, f_old)
-    flm_old = s2fft.forward(f_old, s.L, 0, nside, sampling, method="jax_cuda")
-    np.testing.assert_array_equal(
-        s.forward_sht(f_old, method="jax_cuda").array, flm_old
-    )
+        assert tuple(phi.size for phi in s.phis) == tuple(s.n_phi)
+        assert sum(s.n_phi) == s.f_shape[0]
+    else:
+        np.testing.assert_array_equal(s.phis, s2_samples.phis_equiang(L, sampling))
 
 
 @pytest.mark.parametrize("sampling", sampling_to_test)
-def test_sht_method_rejected(sampling):
-    s, nside = build_sampling(sampling, 6, 0, False)
-    f = np.zeros(s.shape)
-    with pytest.raises(ValueError):
-        s.forward_sht(f, method="numpy")
-    with pytest.raises(ValueError):
-        s.inverse_sht(
-            s2fft.Alm(array=np.zeros((s.L, 2 * s.L - 1)), L=s.L), method="torch"
-        )
-
-
-@pytest.mark.parametrize("L", L_to_test)
-@pytest.mark.parametrize("sampling", wigner_sampling_to_test)
-@pytest.mark.parametrize("reality", reality_to_test)
-@pytest.mark.filterwarnings("ignore::RuntimeWarning")
-def test_wigner_matches_old_api(flmn_generator, L, sampling, reality):
-    N = 2
-    s, nside = build_sampling(sampling, L, 0, reality)
-    flmn = flmn_generator(L=s.L, N=N, reality=reality)
-
-    f_old = wigner.inverse(flmn, s.L, N, nside, sampling, method="jax", reality=reality)
-    np.testing.assert_array_equal(s.inverse_wigner(flmn, N), f_old)
-
-    flmn_old = wigner.forward(
-        f_old, s.L, N, nside, sampling, method="jax", reality=reality
-    )
-    np.testing.assert_array_equal(s.forward_wigner(f_old, N), flmn_old)
-
-
-@pytest.mark.parametrize("L", L_to_test)
-@pytest.mark.parametrize("spin", spin_to_test)
-@pytest.mark.parametrize("sampling", sampling_to_test)
-@pytest.mark.parametrize("reality", reality_to_test)
-@pytest.mark.filterwarnings("ignore::RuntimeWarning")
-def test_precompute_matches_old_api(flm_generator, L, spin, sampling, reality):
-    if reality and spin != 0:
-        pytest.skip("generate_flm does not give a real signal at spin != 0.")
-    s, nside = build_sampling(sampling, L, spin, reality)
-    flm = flm_generator(L=s.L, spin=spin, reality=reality)
-
-    f_old = precompute_spherical.inverse(
-        flm, s.L, spin, None, sampling, reality, "jax", nside
-    )
-    f_new = s.inverse_precompute(
-        s2fft.Alm(array=flm, L=s.L, spin=spin, reality=reality)
-    )
-    np.testing.assert_array_equal(f_new, f_old)
-
-    flm_old = precompute_spherical.forward(
-        f_old, s.L, spin, None, sampling, reality, "jax", nside
-    )
-    np.testing.assert_array_equal(s.forward_precompute(f_old).array, flm_old)
-
-
-@pytest.mark.parametrize("sampling", sampling_to_test)
-@pytest.mark.filterwarnings("ignore::RuntimeWarning")
-def test_forward_cl_matches_old_api(flm_generator, sampling):
-    s, nside = build_sampling(sampling, 6, 0, False)
-    flm = flm_generator(L=s.L)
-    f = s2fft.inverse(flm, s.L, 0, nside, sampling, method="jax")
-    flm_old = np.asarray(s2fft.forward(f, s.L, 0, nside, sampling, method="jax"))
-    cl_old = np.sum(np.abs(flm_old) ** 2, axis=1) / (2 * np.arange(s.L) + 1)
-    np.testing.assert_allclose(s.forward_cl(f), cl_old, rtol=1e-12)
-
-
-@pytest.mark.parametrize("L", L_to_test)
-@pytest.mark.parametrize("sampling", sampling_to_test)
-def test_fields(L, sampling):
-    s, nside = build_sampling(sampling, L, 0, False)
-    np.testing.assert_array_equal(s.thetas, s2_samples.thetas(s.L, sampling, nside))
-    np.testing.assert_array_equal(
-        s.weights, quadrature_jax.quad_weights(s.L, sampling, nside)
-    )
-    assert s.shape == s2_samples.f_shape(s.L, sampling, nside)
-
-
-@pytest.mark.parametrize("sampling", sampling_to_test)
-@pytest.mark.filterwarnings("ignore::RuntimeWarning")
-def test_pytree(flm_generator, sampling):
-    s, nside = build_sampling(sampling, 6, 0, False)
-
+def test_sampling_pytree(sampling):
+    s, _, _ = build_sampling(sampling, 6)
     leaves, treedef = jax.tree.flatten(s)
-    assert len(leaves) == 2
-    assert leaves[0] is s.thetas
-    assert leaves[1] is s.weights
-
-    # Unflatten passes the leaves as they are: __post_init__ does not recompute them.
+    assert leaves == []
     rebuilt = jax.tree.unflatten(treedef, leaves)
-    assert type(rebuilt) is type(s)
-    assert rebuilt.thetas is s.thetas
-    assert rebuilt.weights is s.weights
-    assert (rebuilt.L, rebuilt.spin, rebuilt.reality, rebuilt.L_lower) == (
-        s.L,
-        s.spin,
-        s.reality,
-        s.L_lower,
-    )
-
-    # Stand-in leaves such as None stay as they are.
-    stand_in = jax.tree.map(lambda x: None, s)
-    assert stand_in.thetas is None
-    assert stand_in.weights is None
-
-    flm = flm_generator(L=s.L)
-    f = s2fft.inverse(flm, s.L, 0, nside, sampling, method="jax")
-    flm_jit = jax.jit(lambda s, f: s.forward_sht(f).array)(s, f)
-    np.testing.assert_allclose(flm_jit, s.forward_sht(f).array, atol=1e-14)
+    assert rebuilt == s
+    assert hash(rebuilt) == hash(s)
 
 
 @pytest.mark.parametrize("L", L_to_test)
@@ -302,33 +336,3 @@ def test_alm_rotate(flm_generator, L):
             rotation.rotate_flms(flms[i], L, (0.1, 0.2, 0.3)),
             atol=1e-14,
         )
-
-
-@pytest.mark.parametrize(
-    "cls", [s2fft.OctahedralGaussianSampling, s2fft.ReducedGaussianSampling]
-)
-def test_reduced_grids_not_implemented(cls):
-    with pytest.raises(NotImplementedError):
-        cls(L=8, N=4)
-
-    # Construction raises, so the methods are reached on an instance made without
-    # __init__.
-    s = object.__new__(cls)
-    with pytest.raises(NotImplementedError):
-        _ = s.sampling
-    with pytest.raises(NotImplementedError):
-        _ = s.shape
-    with pytest.raises(NotImplementedError):
-        s.forward_sht(None)
-    with pytest.raises(NotImplementedError):
-        s.inverse_sht(None)
-    with pytest.raises(NotImplementedError):
-        s.forward_cl(None)
-    with pytest.raises(NotImplementedError):
-        s.forward_wigner(None, 2)
-    with pytest.raises(NotImplementedError):
-        s.inverse_wigner(None, 2)
-    with pytest.raises(NotImplementedError):
-        s.forward_precompute(None)
-    with pytest.raises(NotImplementedError):
-        s.inverse_precompute(None)

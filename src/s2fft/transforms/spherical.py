@@ -20,6 +20,7 @@ from s2fft.utils import (
 from s2fft.utils.deprecation import (
     warn_precomps_deprecated,
     warn_spmd_deprecated,
+    warn_string_api_deprecated,
 )
 
 
@@ -38,6 +39,9 @@ def inverse(
 ) -> np.ndarray:
     r"""
     Wrapper for the inverse spin-spherical harmonic transform.
+
+    This function is deprecated, and calling it warns: it will be removed in a future
+    release. Use :func:`s2fft.transforms.sht.inverse`, which takes a sampling object.
 
     Args:
         flm (np.ndarray): Spherical harmonic coefficients.
@@ -82,6 +86,7 @@ def inverse(
         np.ndarray: Signal on the sphere.
 
     """
+    warn_string_api_deprecated("inverse")
     if spmd:
         warn_spmd_deprecated()
     if precomps is not None:
@@ -361,6 +366,9 @@ def forward(
     r"""
     Wrapper for the forward spin-spherical harmonic transform.
 
+    This function is deprecated, and calling it warns: it will be removed in a future
+    release. Use :func:`s2fft.transforms.sht.forward`, which takes a sampling object.
+
     Args:
         f (np.ndarray): Signal on the sphere.
 
@@ -412,6 +420,7 @@ def forward(
         np.ndarray: Spherical harmonic coefficients.
 
     """
+    warn_string_api_deprecated("forward")
     if spmd:
         warn_spmd_deprecated()
     if precomps is not None:

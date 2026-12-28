@@ -54,3 +54,23 @@ def warn_spmd_deprecated(stacklevel: int = 2) -> None:
         DeprecationWarning,
         stacklevel=stacklevel + 1,
     )
+
+
+def warn_string_api_deprecated(function: str) -> None:
+    """
+    Warn that a transform that takes the name of a sampling scheme is deprecated.
+
+    The transforms of :mod:`s2fft.transforms.sht` take a sampling object instead. The
+    old ones are kept only for backward compatibility, and will be removed in a future
+    release. The warning points at the code that called the transform.
+
+    Args:
+        function: Name of the deprecated transform, ``"forward"`` or ``"inverse"``.
+
+    """
+    warnings.warn(
+        f"s2fft.{function} is deprecated: use s2fft.sht.{function} with a sampling "
+        "object, such as s2fft.MWSampling. It will be removed in a future release.",
+        DeprecationWarning,
+        stacklevel=3,
+    )

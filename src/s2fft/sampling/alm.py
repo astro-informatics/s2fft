@@ -1,4 +1,5 @@
 from dataclasses import dataclass, replace
+from enum import StrEnum
 from functools import partial
 
 import jax
@@ -7,10 +8,16 @@ import jax.numpy as jnp
 from s2fft.sampling import reindex
 from s2fft.utils import rotation
 
-# Default of the layout field, meaning "infer it from the shape of the array". JAX
-# rebuilds the pytree with the layout it stored, so __post_init__ infers it only when
-# it sees this marker, at construction by the user.
-LAYOUT_FROM_SHAPE = object()
+
+class AlmLayout(StrEnum):
+    """
+    Layout of the coefficients of an :class:`Alm`. The members are strings, so ``"2d"``
+    and ``AlmLayout.TWO_D`` are the same argument.
+    """
+
+    TWO_D = "2d"
+    ONE_D = "1d"
+    HP = "hp"
 
 
 @partial(
@@ -21,7 +28,7 @@ LAYOUT_FROM_SHAPE = object()
 @dataclass(frozen=True, kw_only=True)
 class Alm:
     r"""
-    Spherical harmonic coefficients, the output of every ``forward_sht``.
+    Spherical harmonic coefficients with the parameters of their transform.
 
     Layouts, from :mod:`s2fft.sampling.reindex`, on the last axes of the array (any
     leading axes are batch axes):
@@ -33,16 +40,11 @@ class Alm:
       real signals.
 
     Args:
-        array (jax.Array): Coefficients in the given layout.
-
-        L (int): Harmonic band-limit.
-
-        spin (int, optional): Harmonic spin. Defaults to 0.
-
-        reality (bool, optional): Whether the signal on the sphere is real. Defaults to
-            False.
-
-        layout (str, optional): One of ``"2d"``, ``"1d"``, ``"hp"``. Inferred from the
+        array: Coefficients in the given layout.
+        L: Harmonic band-limit.
+        spin: Harmonic spin.
+        reality: Whether the signal on the sphere is real.
+        layout: One of ``"2d"``, ``"1d"``, ``"hp"``. Inferred from the
             last axes of ``array`` when not given, then changed by the conversions.
 
     """
@@ -51,18 +53,18 @@ class Alm:
     L: int
     spin: int = 0
     reality: bool = False
-    layout: str = LAYOUT_FROM_SHAPE
+    layout: AlmLayout | None = None
 
     def __post_init__(self):
         """Infer the layout from the last axes of the array when it was not given."""
-        if self.layout is LAYOUT_FROM_SHAPE:
+        if self.layout is None:
             shape = jnp.shape(self.array)
             if shape[-2:] == (self.L, 2 * self.L - 1):
-                layout = "2d"
+                layout = AlmLayout.TWO_D
             elif shape[-1:] == (self.L**2,):
-                layout = "1d"
+                layout = AlmLayout.ONE_D
             elif shape[-1:] == (self.L * (self.L + 1) // 2,):
-                layout = "hp"
+                layout = AlmLayout.HP
             else:
                 raise ValueError(
                     f"Array of shape {shape} matches no layout for L={self.L}: "
@@ -73,38 +75,38 @@ class Alm:
 
     def to_2d(self) -> "Alm":
         """Coefficients in the ``"2d"`` layout, unchanged when already in it."""
-        if self.layout == "1d":
+        if self.layout == AlmLayout.ONE_D:
             array = jnp.vectorize(
                 reindex.flm_1d_to_2d_fast, excluded={1}, signature="(k)->(l,m)"
             )(self.array, self.L)
-            return replace(self, array=array, layout="2d")
-        if self.layout == "hp":
+            return replace(self, array=array, layout=AlmLayout.TWO_D)
+        if self.layout == AlmLayout.HP:
             array = jnp.vectorize(
                 reindex.flm_hp_to_2d_fast, excluded={1}, signature="(k)->(l,m)"
             )(self.array, self.L)
-            return replace(self, array=array, layout="2d")
+            return replace(self, array=array, layout=AlmLayout.TWO_D)
         return self
 
     def to_1d(self) -> "Alm":
         """Coefficients in the ``"1d"`` layout, unchanged when already in it."""
-        if self.layout == "1d":
+        if self.layout == AlmLayout.ONE_D:
             return self
         array = jnp.vectorize(
             reindex.flm_2d_to_1d_fast, excluded={1}, signature="(l,m)->(k)"
         )(self.to_2d().array, self.L)
-        return replace(self, array=array, layout="1d")
+        return replace(self, array=array, layout=AlmLayout.ONE_D)
 
     def to_hp(self) -> "Alm":
         r"""
         Coefficients in the healpy layout, which keeps only :math:`m \geq 0` of a
         real signal, unchanged when already in it.
         """
-        if self.layout == "hp":
+        if self.layout == AlmLayout.HP:
             return self
         array = jnp.vectorize(
             reindex.flm_2d_to_hp_fast, excluded={1}, signature="(l,m)->(k)"
         )(self.to_2d().array, self.L)
-        return replace(self, array=array, layout="hp")
+        return replace(self, array=array, layout=AlmLayout.HP)
 
     def cl(self, other: "Alm | None" = None) -> jnp.ndarray:
         r"""

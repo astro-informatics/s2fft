@@ -1,216 +1,242 @@
 from abc import ABC, abstractmethod
-from dataclasses import dataclass
+from enum import StrEnum
+from typing import ClassVar
 
 import jax
 import jax.numpy as jnp
+import numpy as np
 
-from s2fft.precompute_transforms import spherical as precompute_spherical
 from s2fft.sampling import s2_samples
-from s2fft.sampling.alm import Alm
-from s2fft.transforms import spherical, wigner
-from s2fft.utils import quadrature_jax
-
-# Default of the thetas and weights fields, meaning "compute them from L". JAX rebuilds
-# pytrees with stand-in leaves (tracers, None, placeholder objects), so __post_init__
-# computes the fields only when it sees this marker, never on any other value.
-NOT_GIVEN = object()
 
 
-@dataclass(frozen=True, kw_only=True)
+class SHTMethod(StrEnum):
+    """
+    Method of the longitudinal FFTs. The members are strings, so ``"jax"`` and
+    ``SHTMethod.JAX`` are the same argument.
+
+    ``JAX_CUDA`` selects the HEALPix FFT of the s2fft CUDA plug-in. The two methods are
+    the same on the other samplings.
+    """
+
+    JAX = "jax"
+    JAX_CUDA = "jax_cuda"
+
+
 class AbstractSampling(ABC):
     r"""
-    Sampling scheme on the sphere, as a JAX pytree.
+    Sampling of the sphere by rings of constant co-latitude.
 
-    The data fields are the arrays ``thetas`` and ``weights``. The meta fields
-    (``L``, ``spin``, ``reality``, ``L_lower``) are static: they are part of the treedef,
-    so a new value retraces a jitted function.
+    A sampling holds its grid, and the steps of a transform that depend on the grid. The
+    band-limit, the spin and the reality of the signal are arguments of the transforms
+    :func:`s2fft.transforms.sht.forward` and :func:`s2fft.transforms.sht.inverse`.
+    Concrete samplings are frozen dataclasses registered as JAX pytrees without leaves.
 
-    The methods call the existing transforms (:mod:`s2fft.transforms.spherical`,
-    :mod:`s2fft.transforms.wigner`, :mod:`s2fft.precompute_transforms.spherical`) with
-    ``method="jax"`` and the ``sampling`` string of the subclass. Those transforms
-    compute their own grid, so they do not read the ``thetas`` and ``weights`` fields.
+    Attributes:
+        n_theta: Number of rings. This is an annotation and not an abstract property,
+            since a dataclass field cannot override an inherited property.
+        nside: HEALPix Nside resolution parameter, and None for the other samplings.
 
-    Args:
-        L: Harmonic band-limit.
-        spin: Harmonic spin.
-        reality: Whether the signal on the sphere is real.
-        L_lower: Harmonic lower-bound.
-        thetas: :math:`\theta` samples. Computed from ``L`` with
-            :func:`s2fft.sampling.s2_samples.thetas` when not given.
-        weights: Quadrature weights per :math:`\theta` ring.
-            Computed from ``L`` with :func:`s2fft.utils.quadrature_jax.quad_weights`
-            when not given.
     """
 
-    L: int
-    spin: int = 0
-    reality: bool = False
-    L_lower: int = 0
-    thetas: jax.Array = NOT_GIVEN
-    weights: jax.Array = NOT_GIVEN
-
-    @property
-    @abstractmethod
-    def shape(self) -> tuple[int, ...]:
-        """Shape of a signal on this sampling."""
-
-    @abstractmethod
-    def forward_sht(self, f: jnp.ndarray, *, method: str = "jax") -> Alm:
-        """Forward spin-spherical harmonic transform."""
-
-    @abstractmethod
-    def inverse_sht(self, alm: Alm, *, method: str = "jax") -> jnp.ndarray:
-        """Inverse spin-spherical harmonic transform."""
-
-    def forward_cl(self, f: jnp.ndarray) -> jnp.ndarray:
-        """Angular power spectrum of a signal, ``forward_sht(f).cl()``."""
-        return self.forward_sht(f).cl()
-
-    @abstractmethod
-    def forward_wigner(self, f: jnp.ndarray, N: int) -> jnp.ndarray:
-        """Forward Wigner transform."""
-
-    @abstractmethod
-    def inverse_wigner(self, flmn: jnp.ndarray, N: int) -> jnp.ndarray:
-        """Inverse Wigner transform."""
-
-    @abstractmethod
-    def forward_precompute(
-        self, f: jnp.ndarray, kernel: jnp.ndarray | None = None
-    ) -> Alm:
-        """Forward transform with a precomputed kernel."""
-
-    @abstractmethod
-    def inverse_precompute(
-        self, alm: Alm, kernel: jnp.ndarray | None = None
-    ) -> jnp.ndarray:
-        """Inverse transform with a precomputed kernel."""
-
-
-class WrappedLegacySampling(AbstractSampling):
-    """Sampling scheme defined by wrapping legacy sampling code.
-
-    This class will be removed when the s2FFT refactor is completed.
-    """
+    n_theta: int
+    nside: int | None
 
     @property
     @abstractmethod
     def sampling(self) -> str:
-        """Sampling string of the existing API, e.g. ``"gl"``."""
-
-    def __post_init__(self):
-        """Compute thetas and weights from L when they were not given."""
-        if self.thetas is NOT_GIVEN:
-            object.__setattr__(
-                self, "thetas", jnp.asarray(s2_samples.thetas(self.L, self.sampling))
-            )
-        if self.weights is NOT_GIVEN:
-            object.__setattr__(
-                self, "weights", quadrature_jax.quad_weights(self.L, self.sampling)
-            )
+        """Name of the scheme in the string based API, for the latitudinal step."""
 
     @property
-    def shape(self) -> tuple[int, ...]:
-        """Shape of a signal on this sampling."""
-        return s2_samples.f_shape(self.L, self.sampling)
+    @abstractmethod
+    def thetas(self) -> jax.Array:
+        r"""Co-latitude :math:`\theta` of each ring."""
 
-    def forward_sht(self, f: jnp.ndarray, *, method: str = "jax") -> Alm:
-        """
-        Forward spin-spherical harmonic transform, via :func:`spherical.forward`.
-        ``method`` is ``"jax"`` or ``"jax_cuda"``. The latter changes only the HEALPix
-        FFT, so for an equiangular sampling it gives the result of ``"jax"``.
-        """
-        if method not in ("jax", "jax_cuda"):
-            raise ValueError(f"method must be 'jax' or 'jax_cuda', got {method!r}.")
-        flm = spherical.forward(
-            f,
-            self.L,
-            spin=self.spin,
-            sampling=self.sampling,
-            method=method,
-            reality=self.reality,
-            L_lower=self.L_lower,
-        )
-        return Alm(array=flm, L=self.L, spin=self.spin, reality=self.reality)
+    @property
+    @abstractmethod
+    def includes_north_pole(self) -> bool:
+        r"""Whether the first ring is the north pole :math:`\theta = 0`."""
 
-    def inverse_sht(self, alm: Alm, *, method: str = "jax") -> jnp.ndarray:
-        """
-        Inverse spin-spherical harmonic transform, via :func:`spherical.inverse`.
-        ``method`` is ``"jax"`` or ``"jax_cuda"``, as in :meth:`forward_sht`.
-        """
-        if method not in ("jax", "jax_cuda"):
-            raise ValueError(f"method must be 'jax' or 'jax_cuda', got {method!r}.")
-        return spherical.inverse(
-            alm.array,
-            self.L,
-            spin=self.spin,
-            sampling=self.sampling,
-            method=method,
-            reality=self.reality,
-            L_lower=self.L_lower,
-        )
+    @property
+    @abstractmethod
+    def includes_south_pole(self) -> bool:
+        r"""Whether the last ring is the south pole :math:`\theta = \pi`."""
 
-    def forward_cl(self, f: jnp.ndarray) -> jnp.ndarray:
-        """Angular power spectrum of a signal, ``forward_sht(f).cl()``."""
-        return self.forward_sht(f).cl()
+    @property
+    @abstractmethod
+    def is_equiangular(self) -> bool:
+        r"""Whether the rings are equally spaced in :math:`\theta`."""
 
-    def forward_wigner(self, f: jnp.ndarray, N: int) -> jnp.ndarray:
-        """Forward Wigner transform, via :func:`wigner.forward`."""
-        return wigner.forward(
-            f,
-            self.L,
-            N,
-            sampling=self.sampling,
-            method="jax",
-            reality=self.reality,
-            L_lower=self.L_lower,
-        )
+    @property
+    @abstractmethod
+    def uses_periodic_extension(self) -> bool:
+        """Whether :meth:`periodically_extend` changes the rings."""
 
-    def inverse_wigner(self, flmn: jnp.ndarray, N: int) -> jnp.ndarray:
-        """Inverse Wigner transform, via :func:`wigner.inverse`."""
-        return wigner.inverse(
-            flmn,
-            self.L,
-            N,
-            sampling=self.sampling,
-            method="jax",
-            reality=self.reality,
-            L_lower=self.L_lower,
-        )
+    @property
+    @abstractmethod
+    def nyquist_offset(self) -> int:
+        """Index of the first usable longitudinal mode, ``m = 1 - L``, in ``ftm``."""
 
-    def forward_precompute(
-        self, f: jnp.ndarray, kernel: jnp.ndarray | None = None
-    ) -> Alm:
-        """
-        Forward transform with a precomputed kernel, via
-        :func:`s2fft.precompute_transforms.spherical.forward`. The kernel is built
-        when not given. ``L_lower`` is not used: the precompute transforms take none.
-        """
-        flm = precompute_spherical.forward(
-            f,
-            self.L,
-            spin=self.spin,
-            kernel=kernel,
-            sampling=self.sampling,
-            reality=self.reality,
-            method="jax",
-        )
-        return Alm(array=flm, L=self.L, spin=self.spin, reality=self.reality)
+    @property
+    @abstractmethod
+    def f_shape(self) -> tuple[int, ...]:
+        """Shape of a signal ``f`` on this sampling."""
 
-    def inverse_precompute(
-        self, alm: Alm, kernel: jnp.ndarray | None = None
-    ) -> jnp.ndarray:
+    def ftm_shape(self, L: int) -> tuple[int, int]:
         """
-        Inverse transform with a precomputed kernel, via
-        :func:`s2fft.precompute_transforms.spherical.inverse`. The kernel is built
-        when not given. ``L_lower`` is not used: the precompute transforms take none.
+        Shape of ``ftm``, the longitudinal Fourier coefficients of each ring. The mode
+        ``m`` is in column ``nyquist_offset + L - 1 + m``.
         """
-        return precompute_spherical.inverse(
-            alm.array,
-            self.L,
-            spin=self.spin,
-            kernel=kernel,
-            sampling=self.sampling,
-            reality=self.reality,
-            method="jax",
-        )
+        return self.n_theta, self.nyquist_offset + 2 * L - 1
+
+    @abstractmethod
+    def quadrature_weights(self, L: int) -> jax.Array:
+        r"""
+        Weight of the samples of each ring, for integration over :math:`\theta` and
+        :math:`\phi`.
+        """
+
+    def periodically_extend(
+        self, f: jax.Array, spin: int
+    ) -> tuple[jax.Array, "AbstractSampling"]:
+        """
+        Resample a signal on the rings used by the quadrature of the forward transform.
+
+        Args:
+            f: Signal of shape :attr:`f_shape`.
+            spin: Harmonic spin.
+
+        Returns:
+            The new signal and its sampling. Samplings that do not use the periodic
+            extension return ``f`` and themselves.
+
+        """
+        return f, self
+
+    @abstractmethod
+    def longitudinal_fft(
+        self,
+        f: jax.Array,
+        L: int,
+        reality: bool = False,
+        method: SHTMethod = SHTMethod.JAX,
+    ) -> jax.Array:
+        """
+        Longitudinal Fourier coefficients of a signal.
+
+        Args:
+            f: Signal of shape :attr:`f_shape`.
+            L: Harmonic band-limit.
+            reality: Whether the signal is real. If so, only the modes ``m >= 0`` of the
+                result are defined.
+            method: Method of the FFT.
+
+        Returns:
+            Array of shape :meth:`ftm_shape`.
+
+        """
+
+    @abstractmethod
+    def longitudinal_ifft(
+        self,
+        ftm: jax.Array,
+        L: int,
+        reality: bool = False,
+        method: SHTMethod = SHTMethod.JAX,
+    ) -> jax.Array:
+        """
+        Signal with the given longitudinal Fourier coefficients.
+
+        Args:
+            ftm: Array of shape :meth:`ftm_shape`, with all its modes.
+            L: Harmonic band-limit.
+            reality: Whether the signal is real.
+            method: Method of the FFT.
+
+        Returns:
+            Signal of shape :attr:`f_shape`.
+
+        """
+
+
+class AbstractFullSampling(AbstractSampling):
+    r"""
+    Sampling with the same number of longitudes on every ring.
+
+    Attributes:
+        n_phi: Number of longitudes, at least :math:`2L - 1` for a transform with
+            band-limit :math:`L`.
+
+    """
+
+    n_phi: int
+    nside: ClassVar[None] = None
+
+    @property
+    def phis(self) -> jax.Array:
+        r"""Longitudes :math:`\phi` of the samples of a ring."""
+        return jnp.asarray(2 * np.arange(self.n_phi) * np.pi / self.n_phi)
+
+    @property
+    def nyquist_offset(self) -> int:
+        """Offset used by the latitudinal step for this scheme, at any ``n_phi``."""
+        # m_offset gives the same value at every band-limit
+        return s2_samples.m_offset(self.n_theta, self.sampling)
+
+    @property
+    def f_shape(self) -> tuple[int, int]:
+        """Rings by longitudes."""
+        return self.n_theta, self.n_phi
+
+    def longitudinal_fft(
+        self,
+        f: jax.Array,
+        L: int,
+        reality: bool = False,
+        method: SHTMethod = SHTMethod.JAX,
+    ) -> jax.Array:
+        """See :meth:`AbstractSampling.longitudinal_fft`."""
+        self._check_band_limit(L)
+        if reality:
+            modes = jnp.fft.rfft(jnp.real(f), axis=1)[:, :L]
+            first_column = self.nyquist_offset + L - 1
+        else:
+            modes = jnp.fft.fft(f, axis=1)[:, jnp.arange(1 - L, L)]
+            first_column = self.nyquist_offset
+        ftm = jnp.zeros(self.ftm_shape(L), dtype=modes.dtype)
+        return ftm.at[:, first_column:].set(modes)
+
+    def longitudinal_ifft(
+        self,
+        ftm: jax.Array,
+        L: int,
+        reality: bool = False,
+        method: SHTMethod = SHTMethod.JAX,
+    ) -> jax.Array:
+        """See :meth:`AbstractSampling.longitudinal_ifft`."""
+        self._check_band_limit(L)
+        if reality:
+            modes = ftm[:, self.nyquist_offset + L - 1 :]
+            return jnp.fft.irfft(modes, self.n_phi, axis=1, norm="forward")
+        modes = jnp.zeros(self.f_shape, dtype=ftm.dtype)
+        modes = modes.at[:, jnp.arange(1 - L, L)].set(ftm[:, self.nyquist_offset :])
+        return jnp.fft.ifft(modes, axis=1, norm="forward")
+
+    def _check_band_limit(self, L: int) -> None:
+        if self.n_phi < 2 * L - 1:
+            raise ValueError(
+                f"Band-limit L={L} needs n_phi >= {2 * L - 1}, got n_phi={self.n_phi}."
+            )
+
+
+class AbstractReducedSampling(AbstractSampling):
+    """Sampling with a number of longitudes that depends on the ring."""
+
+    @property
+    @abstractmethod
+    def n_phi(self) -> np.ndarray:
+        """Number of longitudes of each ring."""
+
+    @property
+    @abstractmethod
+    def phis(self) -> list[jax.Array]:
+        r"""Longitudes :math:`\phi` of the samples of each ring."""
