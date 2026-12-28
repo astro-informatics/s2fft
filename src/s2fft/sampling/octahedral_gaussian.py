@@ -1,5 +1,4 @@
 from dataclasses import dataclass
-from functools import partial
 from typing import ClassVar
 
 import jax
@@ -7,7 +6,7 @@ import jax
 from s2fft.sampling.reduced_gaussian import ReducedGaussianSampling
 
 
-@partial(jax.tree_util.register_dataclass, data_fields=[], meta_fields=["N"])
+@jax.tree_util.register_static
 @dataclass(frozen=True, kw_only=True)
 class OctahedralGaussianSampling(ReducedGaussianSampling):
     r"""
