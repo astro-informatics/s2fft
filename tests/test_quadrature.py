@@ -1,3 +1,5 @@
+from itertools import product
+
 import numpy as np
 import pytest
 from jax import config
@@ -153,15 +155,31 @@ def test_quadrature_non_polynomial(f_and_integral, rule, n_points, quadrature_mo
     check_quadrature_rule(f_and_integral, rule, n_points, quadrature_module)
 
 
-@pytest.mark.parametrize("sampling", ["cc", "f2", "mw", "mwss", "gl", "dh", "healpix"])
-@pytest.mark.parametrize("L_or_nside", [1, 2, 3, 8, 10])
+@pytest.mark.parametrize(
+    "sampling, L_or_nside_or_n_gauss",
+    [
+        *product(
+            ["cc", "f2", "mw", "mwss", "gl", "dh", "healpix", "octahedral"],
+            [1, 2, 3, 8, 10],
+        ),
+        ("reduced_gaussian", 320),
+    ],
+)
 @pytest.mark.parametrize("quadrature_module", [quadrature, quadrature_jax])
-def test_quadrature_weights(sampling, L_or_nside, quadrature_module):
-    L, nside = (None, L_or_nside) if sampling == "healpix" else (L_or_nside, None)
+def test_quadrature_weights(sampling, L_or_nside_or_n_gauss, quadrature_module):
+    L, nside, n_gauss = L_or_nside_or_n_gauss, None, None
+    if sampling == "healpix":
+        L, nside = None, L_or_nside_or_n_gauss
+    elif samples.is_reduced_gaussian(sampling):
+        L, n_gauss = 8, L_or_nside_or_n_gauss
     if sampling == "cc" and L == 1:
         pytest.skip("sampling='cc' requires L > 1")
-    weights = quadrature_module.quad_weights(L=L, sampling=sampling, nside=nside)
-    assert weights.shape[0] == samples.ntheta(L=L, sampling=sampling, nside=nside)
+    weights = quadrature_module.quad_weights(
+        L=L, sampling=sampling, nside=nside, n_gauss=n_gauss
+    )
+    assert weights.shape[0] == samples.ntheta(
+        L=L, sampling=sampling, nside=nside, n_gauss=n_gauss
+    )
     # In general quadrature rules may use negative weights but
     # for all currently implemented schemes weights should be non-negative
     assert np.all(weights > 0)
@@ -175,6 +193,10 @@ def test_quadrature_weights(sampling, L_or_nside, quadrature_module):
         assert np.isclose(
             weights[0] * samples.f_shape(L, sampling, nside)[0], 4 * np.pi
         )
+    elif samples.is_reduced_gaussian(sampling):
+        # Each ring has its own number of samples
+        nphi = samples.nphi_reduced_gaussian(sampling, n_gauss)
+        np.testing.assert_allclose((weights * nphi).sum(), 4 * np.pi, rtol=1e-13)
     else:
         assert np.isclose(
             (weights * samples.nphi_equiang(L, sampling)).sum(), 4 * np.pi
@@ -188,16 +210,12 @@ def test_quadrature_weights(sampling, L_or_nside, quadrature_module):
 @pytest.mark.parametrize("quadrature_module", [quadrature, quadrature_jax])
 def test_quadrature_weights_reduced_gaussian(sampling, n_gauss, quadrature_module):
     L = 8
-    nphi = samples.nphi_reduced_gaussian(sampling, n_gauss)
     weights = quadrature_module.quad_weights(L=L, sampling=sampling, n_gauss=n_gauss)
-    assert weights.shape == (2 * n_gauss,)
-    assert np.all(weights > 0)
-    # One weight per ring, that of every sample of the ring, so the weights times the
-    # ring sizes sum to the area of the unit sphere
-    np.testing.assert_allclose((weights * nphi).sum(), 4 * np.pi, rtol=1e-13)
-    # The 2N Gauss-Legendre rings integrate cos^2(theta) exactly, and cos(2 phi) sums to
-    # zero on every ring, so the integral of cos^2(theta) + sin^2(theta) cos(2 phi) over
-    # the sphere is 4 pi / 3
+    # Over the sphere, cos^2(theta) integrates to 2 pi * int_{-1}^{1} x^2 dx = 4 pi / 3,
+    # and sin^2(theta) cos(2 phi) to zero, since cos(2 phi) integrates to zero over phi.
+    # Both are exact here: the 2N Gauss-Legendre rings integrate polynomials in
+    # cos(theta) up to degree 4N - 1, and cos(2 phi) sums to zero on every ring of at
+    # least 3 samples
     thetas = samples.thetas(L, sampling, n_gauss=n_gauss)
     integral = sum(
         weights[t]
@@ -209,6 +227,8 @@ def test_quadrature_weights_reduced_gaussian(sampling, n_gauss, quadrature_modul
         for t, theta in enumerate(thetas)
     )
     np.testing.assert_allclose(integral, 4 * np.pi / 3, rtol=1e-13)
+    # quad_weights_transform gives the weights of the forward transform. On these grids
+    # they equal those of quad_weights. Only MWSS differs, upsampled to 2L in theta
     np.testing.assert_array_equal(
         quadrature_module.quad_weights_transform(
             L=L, sampling=sampling, n_gauss=n_gauss
