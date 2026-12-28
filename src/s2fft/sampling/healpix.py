@@ -1,5 +1,4 @@
 from dataclasses import dataclass
-from functools import partial
 from typing import ClassVar
 
 import jax
@@ -11,7 +10,7 @@ from s2fft.sampling.abstract_sampling import AbstractReducedSampling, SHTMethod
 from s2fft.utils import healpix_ffts, quadrature_jax
 
 
-@partial(jax.tree_util.register_dataclass, data_fields=[], meta_fields=["nside"])
+@jax.tree_util.register_static
 @dataclass(frozen=True, kw_only=True)
 class HealpixSampling(AbstractReducedSampling):
     """

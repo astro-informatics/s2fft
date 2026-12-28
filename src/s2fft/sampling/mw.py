@@ -1,5 +1,4 @@
 from dataclasses import dataclass
-from functools import partial
 from typing import ClassVar
 
 import jax
@@ -10,9 +9,7 @@ from s2fft.sampling.mwss import MWSSSampling
 from s2fft.utils import quadrature_jax, resampling_jax
 
 
-@partial(
-    jax.tree_util.register_dataclass, data_fields=[], meta_fields=["n_theta", "n_phi"]
-)
+@jax.tree_util.register_static
 @dataclass(frozen=True, kw_only=True)
 class MWSampling(AbstractFullSampling):
     """

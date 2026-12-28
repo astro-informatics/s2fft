@@ -29,7 +29,10 @@ class AbstractSampling(ABC):
     A sampling holds its grid, and the steps of a transform that depend on the grid. The
     band-limit, the spin and the reality of the signal are arguments of the transforms
     :func:`s2fft.transforms.sht.forward` and :func:`s2fft.transforms.sht.inverse`.
-    Concrete samplings are frozen dataclasses registered as JAX pytrees without leaves.
+    Concrete samplings are frozen dataclasses registered as JAX pytrees without leaves,
+    with ``jax.tree_util.register_static``. With ``jax.tree_util.register_dataclass``,
+    two classes with the same fields are equal for JAX, and ``jax.jit`` can return the
+    result of the other class.
 
     Attributes:
         n_theta: Number of rings. This is an annotation and not an abstract property,
