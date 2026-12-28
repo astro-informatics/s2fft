@@ -310,7 +310,7 @@ The signal is stored as a one-dimensional array of the rings, from north to sout
 
 On ring :math:`t` the transforms keep the orders :math:`|m| \leq m_{\max,t}` of :func:`~s2fft.sampling.s2_samples.m_max_reduced_gaussian`, the linear, quadratic or cubic cut-off of ECMWF's ectrans.
 The transforms are exact when every ring keeps the orders up to :math:`L-1` and :math:`2N \geq L`.
-The polar rings hold 20 samples, so this condition requires :math:`L \leq 10`.
+The polar rings hold 20 samples, so this condition requires :math:`L \leq 9` from O9, and :math:`L \leq 10` on the smaller grids.
 ECMWF pairs the grid O1280 with the cubic truncation TCo1279, that is :math:`L = N`.
 
 For further information see `Malardel et al. (2016) <https://doi.org/10.21957/zwdu9u5i>`_.
@@ -325,7 +325,7 @@ ECMWF reduces the number of samples on each ring towards the poles to keep the d
 ``S2FFT`` takes the ring lengths of the 19 grids from ECMWF's Atlas library, in ``s2fft/sampling/reduced_gaussian_tables.py``: products of 2, 3 and 5, from 18 or 20 samples next to the pole to :math:`4N` at the equator.
 Each grid is the linear grid of the truncation :math:`T = 2N - 1`, from TL31 for N16 to TL2559 for N1280, and N320 holds 542,080 samples.
 The sample positions follow the equations of the :ref:`octahedral grid <octahedral>` with these ring lengths, and the transforms keep the same cut-off.
-The exactness condition requires :math:`L \leq 9` on N80 to N1280, whose polar rings hold 18 samples, and :math:`L \leq 10` on N16 to N64.
+The exactness condition requires :math:`L \leq 8` on N80 to N1280, whose polar rings hold 18 samples, and :math:`L \leq 9` on N16 to N64.
 
 For further information see `Hortal & Simmons (1991) <https://doi.org/10.1175/1520-0493(1991)119%3C1057:UORGGI%3E2.0.CO;2>`_ and `Malardel et al. (2016) <https://doi.org/10.21957/zwdu9u5i>`_.
 
