@@ -18,11 +18,25 @@ jax.config.update("jax_enable_x64", True)
 L_to_test = [6, 7]
 spin_to_test = [-2, 0, 1]
 reality_to_test = [False, True]
-sampling_to_test = ["mw", "mwss", "dh", "gl", "cc", "f2", "healpix"]
+sampling_to_test = [
+    "mw",
+    "mwss",
+    "dh",
+    "gl",
+    "cc",
+    "f2",
+    "healpix",
+    "octahedral",
+    "reduced_gaussian",
+]
+
+# O16, and N16, the smallest classic grid. The other samplings do not use n_gauss.
+n_gauss = 16
 
 # More rings and longitudes than band-limit 8 needs. MW and MWSS have one n_phi for each
-# n_theta. For the others, n_phi is even where the string based API makes it odd, and odd
-# where it is even.
+# n_theta. For the other full grids, n_phi is even where the string based API makes it
+# odd, and odd where it is even. The reduced Gaussian grids keep every order at
+# band-limit 8.
 large_samplings = [
     s2fft.MWSampling(n_theta=9, n_phi=17),
     s2fft.MWSSSampling(n_theta=11, n_phi=20),
@@ -30,15 +44,22 @@ large_samplings = [
     s2fft.GaussLegendreSampling(n_theta=9, n_phi=18),
     s2fft.ClenshawCurtisSampling(n_theta=17, n_phi=17),
     s2fft.Fejer2Sampling(n_theta=17, n_phi=17),
+    s2fft.OctahedralGaussianSampling(N=n_gauss),
+    s2fft.ReducedGaussianSampling(N=n_gauss),
 ]
 
 
 def build_sampling(sampling: str, L: int):
     """
-    Sampling object, band-limit and nside (None for the full grids). HEALPix needs
+    Sampling object, band-limit and nside (None except for HEALPix). HEALPix needs
     L >= 2 nside (healpix_ifft), so it takes nside 4 and 5 with L = 2 nside, the nside
-    values of test_spherical_transform.py.
+    values of test_spherical_transform.py. The reduced Gaussian grids take L = 11 and
+    12, where the rings near the poles drop orders.
     """
+    if sampling == "octahedral":
+        return s2fft.OctahedralGaussianSampling(N=n_gauss), L + 5, None
+    if sampling == "reduced_gaussian":
+        return s2fft.ReducedGaussianSampling(N=n_gauss), L + 5, None
     nside = None
     if sampling == "healpix":
         nside = {6: 4, 7: 5}[L]
@@ -58,13 +79,13 @@ def test_sht_matches_string_api(flm_generator, L, L_lower, spin, sampling, reali
     flm = flm_generator(L=L, spin=spin, reality=reality)
 
     f = sht.inverse(flm, L, s, spin, reality, L_lower)
-    f_old = s2fft.inverse(flm, *args, L_lower=L_lower)
+    f_old = s2fft.inverse(flm, *args, L_lower=L_lower, n_gauss=n_gauss)
     assert f.shape == s.f_shape
     assert jnp.isrealobj(f) == reality
     np.testing.assert_allclose(f, f_old, atol=1e-13)
 
     flm_new = sht.forward(f, L, s, spin, reality, L_lower)
-    flm_old = s2fft.forward(f, *args, L_lower=L_lower, iter=0)
+    flm_old = s2fft.forward(f, *args, L_lower=L_lower, iter=0, n_gauss=n_gauss)
     np.testing.assert_allclose(flm_new, flm_old, atol=1e-13)
 
 
@@ -77,7 +98,9 @@ def test_forward_noise_matches_string_api(rng, spin, sampling, reality):
     s, L, nside = build_sampling(sampling, 6)
     f = rng.standard_normal(s.f_shape)
     flm_new = sht.forward(f, L, s, spin, reality)
-    flm_old = s2fft.forward(f, L, spin, nside, sampling, "jax", reality, iter=0)
+    flm_old = s2fft.forward(
+        f, L, spin, nside, sampling, "jax", reality, iter=0, n_gauss=n_gauss
+    )
     np.testing.assert_allclose(flm_new, flm_old, atol=1e-13)
 
 
@@ -185,6 +208,10 @@ def test_invalid_dimensions():
         s2fft.ClenshawCurtisSampling(n_theta=8, n_phi=14)
     with pytest.raises(ValueError):
         s2fft.Fejer2Sampling(n_theta=8, n_phi=14)
+    with pytest.raises(ValueError):
+        s2fft.OctahedralGaussianSampling(N=0)
+    with pytest.raises(ValueError):
+        s2fft.ReducedGaussianSampling(N=100)
     s = s2fft.GaussLegendreSampling(n_theta=6, n_phi=10)
     with pytest.raises(ValueError):
         sht.inverse(np.zeros((6, 11), dtype=np.complex128), 6, s)
@@ -205,18 +232,24 @@ def test_invalid_dimensions():
 def test_geometry_matches_string_api(L, sampling):
     s, L, nside = build_sampling(sampling, L)
     assert isinstance(s.thetas, np.ndarray)
-    np.testing.assert_array_equal(s.thetas, s2_samples.thetas(L, sampling, nside))
+    np.testing.assert_array_equal(
+        s.thetas, s2_samples.thetas(L, sampling, nside, n_gauss)
+    )
     np.testing.assert_allclose(
         s.quadrature_weights(L),
-        quadrature_jax.quad_weights(L, sampling, nside),
+        quadrature_jax.quad_weights(L, sampling, nside, n_gauss),
         rtol=1e-15,
     )
-    assert s.f_shape == s2_samples.f_shape(L, sampling, nside)
-    assert s.ftm_shape(L) == s2_samples.ftm_shape(L, sampling, nside)
+    assert s.f_shape == s2_samples.f_shape(L, sampling, nside, n_gauss)
+    if s2_samples.is_reduced_gaussian(sampling):
+        # s2_samples.ftm_shape does not support these grids
+        assert s.ftm_shape(L) == (2 * n_gauss, 2 * L - 1)
+    else:
+        assert s.ftm_shape(L) == s2_samples.ftm_shape(L, sampling, nside)
     assert s.includes_north_pole == s2_samples.includes_north_pole(sampling)
     assert s.includes_south_pole == s2_samples.includes_south_pole(sampling)
     assert s.is_equiangular == s2_samples.is_equiangular_in_theta(sampling)
-    if sampling == "healpix":
+    if sampling in ("healpix", "octahedral", "reduced_gaussian"):
         assert all(isinstance(phi, np.ndarray) for phi in s.phis)
         assert tuple(phi.size for phi in s.phis) == tuple(s.n_phi)
         assert sum(s.n_phi) == s.f_shape[0]

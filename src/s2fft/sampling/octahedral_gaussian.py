@@ -1,29 +1,26 @@
 from dataclasses import dataclass
 from functools import partial
+from typing import ClassVar
 
 import jax
 
-from s2fft.sampling.abstract_sampling import AbstractReducedSampling
+from s2fft.sampling.reduced_gaussian import ReducedGaussianSampling
 
 
 @partial(jax.tree_util.register_dataclass, data_fields=[], meta_fields=["N"])
 @dataclass(frozen=True, kw_only=True)
-class OctahedralGaussianSampling(AbstractReducedSampling):
-    """
-    Octahedral Gaussian sampling (#434). Not implemented: the construction raises
-    NotImplementedError.
-
-    O_N: ring i from the pole has 4i+16 points.
+class OctahedralGaussianSampling(ReducedGaussianSampling):
+    r"""
+    Octahedral reduced Gaussian grid O\ :math:`N` of ECMWF, in ring order. Ring
+    :math:`i = 1, \dots, N` from either pole has :math:`4i + 16` longitudes. The rest is
+    the same as on the classic grids.
 
     Args:
-        N: Resolution number of the grid, the N of O_N.
+        N: Number of rings between a pole and the equator.
+
+    Raises:
+        ValueError: ``N`` is below 1.
 
     """
 
-    N: int
-
-    def __new__(cls, *, N: int) -> "OctahedralGaussianSampling":
-        """Not implemented (#434)."""
-        raise NotImplementedError(
-            "Octahedral Gaussian sampling is not implemented yet (#434)."
-        )
+    sampling: ClassVar[str] = "octahedral"
