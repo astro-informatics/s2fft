@@ -721,12 +721,6 @@ def test_reduced_gaussian_exceptions():
     with pytest.raises(ValueError, match="does not support"):
         spherical.forward(f, L, sampling="octahedral", method="jax_ssht", n_gauss=8)
 
-    with pytest.raises(NotImplementedError):
-        spherical.inverse(flm, L, sampling="octahedral", method="jax_cuda", n_gauss=8)
-
-    with pytest.raises(NotImplementedError):
-        spherical.forward(f, L, sampling="octahedral", method="jax_cuda", n_gauss=8)
-
     # An O8 map passed as an O9 map
     with pytest.raises(ValueError, match="samples"):
         spherical.forward(f, L, sampling="octahedral", method="jax", n_gauss=9)

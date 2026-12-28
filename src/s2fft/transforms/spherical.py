@@ -57,9 +57,8 @@ def inverse(
 
         sampling (str, optional): Sampling scheme.  Supported sampling schemes include
             {"mw", "mwss", "dh", "gl", "healpix", "cc", "f2", "octahedral",
-            "reduced_gaussian"}.  The last two are not supported by the "numpy" method,
-            and their CUDA implementation ("jax_cuda") is coming soon.  Defaults to
-            "mw".
+            "reduced_gaussian"}.  The last two are not supported by the "numpy" method.
+            Defaults to "mw".
 
         method (str, optional): Execution mode in {"numpy", "jax", "jax_cuda",
             "jax_ssht", "jax_healpy"}. Defaults to "numpy".
@@ -262,13 +261,6 @@ def inverse_jax(
         :func:`~s2fft.sampling.s2_samples.m_max_reduced_gaussian`, as ECMWF's ectrans
         does, so the transform is exact only where `m_max[t]` = L - 1 on every ring.
 
-    Note:
-        On the two-core CPUs of the GitHub workflow runners, the concurrent ring FFTs
-        of the reduced Gaussian grids can occupy every thread of XLA's CPU thread pool
-        and deadlock, as in the Wigner transform on N320. Setting the environment
-        variable ``XLA_FLAGS=--xla_cpu_multi_thread_eigen=false`` before starting Python
-        avoids the deadlock.
-
     Args:
         flm (jnp.ndarray): Spherical harmonic coefficients.
 
@@ -299,12 +291,12 @@ def inverse_jax(
         L_lower (int, optional): Harmonic lower-bound. Transform will only be computed
             for :math:`\texttt{L_lower} \leq \ell < \texttt{L}`. Defaults to 0.
 
-        use_cuda_custom_primitive (bool, optional): Whether to use a custom CUDA
-            primitive for computing the fast Fourier transforms of the rings when
+        use_cuda_custom_primitive (bool, optional): DO NOT USE, call :func:`~inverse`
+            with `method="jax"` or `method="jax_cuda"` instead. Whether to use a custom
+            CUDA primitive for computing the fast Fourier transforms of the rings when
             running on a CUDA compatible GPU device. Using a custom primitive reduces
-            long compilation times when just-in-time compiling. Implemented for
-            `sampling = "healpix"`, and coming soon for "octahedral" and
-            "reduced_gaussian". Defaults to `False`.
+            long compilation times when just-in-time compiling. Only used for
+            `sampling = "healpix"`. Defaults to `False`.
 
         n_gauss (int, optional): Gaussian grid number :math:`N`, the number of
             :math:`\theta` rings between a pole and the equator.  Only required if
@@ -316,9 +308,6 @@ def inverse_jax(
     Raises:
         RuntimeError: If JAX's 64-bit floats are disabled (``jax_enable_x64``), which
             the Wigner-d recursion needs.
-
-        NotImplementedError: If `use_cuda_custom_primitive` is set with sampling
-            "octahedral" or "reduced_gaussian".
 
     """
     if spmd:
@@ -399,10 +388,6 @@ def _inverse_jax(
         else:
             return hp.healpix_ifft(ftm, L, nside, "jax")
     elif samples.is_reduced_gaussian(sampling):
-        if use_cuda_custom_primitive:
-            raise NotImplementedError(
-                f"The custom CUDA primitive for sampling={sampling} is coming soon."
-            )
         f = rg.reduced_gaussian_ifft_jax(ftm, L, sampling, n_gauss)
         return jnp.real(f) if reality else f
     else:
@@ -447,9 +432,8 @@ def forward(
 
         sampling (str, optional): Sampling scheme.  Supported sampling schemes include
             {"mw", "mwss", "dh", "gl", "healpix", "cc", "f2", "octahedral",
-            "reduced_gaussian"}.  The last two are not supported by the "numpy" method,
-            and their CUDA implementation ("jax_cuda") is coming soon.  Defaults to
-            "mw".
+            "reduced_gaussian"}.  The last two are not supported by the "numpy" method.
+            Defaults to "mw".
 
         method (str, optional): Execution mode in {"numpy", "jax", "jax_cuda",
             jax_ssht", "jax_healpy"}. Defaults to "numpy".
@@ -708,13 +692,6 @@ def forward_jax(
         does, so the transform is exact only where `m_max[t]` = L - 1 on every ring and
         :math:`2N \geq L`.
 
-    Note:
-        On the two-core CPUs of the GitHub workflow runners, the concurrent ring FFTs
-        of the reduced Gaussian grids can occupy every thread of XLA's CPU thread pool
-        and deadlock, as in the Wigner transform on N320. Setting the environment
-        variable ``XLA_FLAGS=--xla_cpu_multi_thread_eigen=false`` before starting Python
-        avoids the deadlock.
-
     Args:
         f (jnp.ndarray): Signal on the sphere
 
@@ -745,12 +722,12 @@ def forward_jax(
         L_lower (int, optional): Harmonic lower-bound. Transform will only be computed
             for :math:`\texttt{L_lower} \leq \ell < \texttt{L}`. Defaults to 0.
 
-        use_cuda_custom_primitive (bool, optional): Whether to use a custom CUDA
-            primitive for computing the fast Fourier transforms of the rings when
+        use_cuda_custom_primitive (bool, optional): DO NOT USE, call :func:`~forward`
+            with `method="jax"` or `method="jax_cuda"` instead. Whether to use a custom
+            CUDA primitive for computing the fast Fourier transforms of the rings when
             running on a CUDA compatible GPU device. Using a custom primitive reduces
-            long compilation times when just-in-time compiling. Implemented for
-            `sampling = "healpix"`, and coming soon for "octahedral" and
-            "reduced_gaussian". Defaults to `False`.
+            long compilation times when just-in-time compiling. Only used for
+            `sampling = "healpix"`. Defaults to `False`.
 
         n_gauss (int, optional): Gaussian grid number :math:`N`, the number of
             :math:`\theta` rings between a pole and the equator.  Only required if
@@ -762,9 +739,6 @@ def forward_jax(
     Raises:
         RuntimeError: If JAX's 64-bit floats are disabled (``jax_enable_x64``), which
             the Wigner-d recursion needs.
-
-        NotImplementedError: If `use_cuda_custom_primitive` is set with sampling
-            "octahedral" or "reduced_gaussian".
 
     """
     if spmd:
@@ -819,10 +793,6 @@ def _forward_jax(
         else:
             ftm = hp.healpix_fft(f, L, nside, "jax", reality)
     elif samples.is_reduced_gaussian(sampling):
-        if use_cuda_custom_primitive:
-            raise NotImplementedError(
-                f"The custom CUDA primitive for sampling={sampling} is coming soon."
-            )
         ftm = rg.reduced_gaussian_fft_jax(f, L, sampling, n_gauss)
     else:
         if reality:
