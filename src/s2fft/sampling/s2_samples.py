@@ -74,7 +74,12 @@ def ntheta(
         return 4 * nside - 1
 
     elif is_reduced_gaussian(sampling):
-        return nphi_reduced_gaussian(sampling, n_gauss).size
+        if n_gauss is None:
+            raise ValueError(
+                f"Sampling scheme sampling={sampling} with n_gauss={n_gauss} not supported"
+            )
+
+        return 2 * n_gauss
 
     else:
         raise ValueError(f"Sampling scheme sampling={sampling} not supported")
@@ -253,10 +258,11 @@ def is_equiangular_in_theta(sampling: str) -> bool:
 
 
 def is_reduced_gaussian(sampling: str) -> bool:
-    """
-    Whether the sampling scheme is a reduced Gaussian grid: Gauss-Legendre rings in θ
-    whose number of φ samples decreases towards the poles. Both the octahedral grids
-    and the classic reduced Gaussian grids of ECMWF are reduced Gaussian grids.
+    r"""
+    Whether the sampling scheme is a reduced Gaussian grid: Gauss-Legendre rings in
+    :math:`\theta` whose number of :math:`\phi` samples decreases towards the poles.
+    Both the octahedral grids and the classic reduced Gaussian grids of ECMWF are
+    reduced Gaussian grids.
 
     Args:
         sampling (str): Sampling scheme.
