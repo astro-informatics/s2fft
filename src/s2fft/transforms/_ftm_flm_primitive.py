@@ -20,8 +20,8 @@ Each primitive accepts the following operands:
   longer use them: they evaluate the recursion's starting values and
   coefficients on the fly.
 
-Static keyword params: ``L``, ``nside``, ``sampling``, ``reality``,
-``spmd``, ``L_lower``.
+Static keyword params: ``L``, ``m_offset``, ``includes_north_pole``,
+``includes_south_pole``, ``reality``, ``spmd``, ``L_lower``.
 
 The primitives are batch-aware: the batcher lifts every operand (other
 than ``thetas``) to share one leading batch dimension, and the abstract
@@ -135,7 +135,17 @@ def _batch_primitive(primitive, batched_args, batch_axes, **params):
 
 
 def _flm_to_ftm_abstract(
-    flm, thetas, spin, *precomps, L, nside, sampling, reality, spmd, L_lower
+    flm,
+    thetas,
+    spin,
+    *precomps,
+    L,
+    m_offset,
+    includes_north_pole,
+    includes_south_pole,
+    reality,
+    spmd,
+    L_lower,
 ):
     # As inverse_latitudinal_step_jax determines shape of first dimension of ftm value
     # returned by size (of last dimension if batched) of thetas argument instead of
@@ -144,7 +154,7 @@ def _flm_to_ftm_abstract(
     # samples.ftm_shape directly here as might be expected
     out_shape = flm.shape[:-_DATA_NDIM] + (
         thetas.shape[-1],
-        samples.ftm_shape(L, sampling, nside)[1],
+        2 * L - 1 + m_offset,
     )
     return ShapedArray(out_shape, flm.dtype)
 
@@ -178,7 +188,7 @@ def _flm_to_ftm_transpose(cotangent, flm, thetas, spin, *precomps, **params):
     # The transpose of the flm_to_ftm primitive (applied to the initial flm argument) is
     # the ftm_to_flm primitive. The supplied (flm_to_ftm) precomps are not passed
     # through, and the recursions do not use precomps anyway.
-    cot_flm = ftm_to_flm(cotangent, thetas, spin=spin, **params)
+    cot_flm = _ftm_to_flm_primitive.bind(cotangent, thetas, spin, **params)
     return (cot_flm, None, None) + (None,) * len(precomps)
 
 
@@ -212,7 +222,17 @@ _flm_to_ftm_primitive = register_primitive(
 
 
 def _ftm_to_flm_abstract(
-    ftm, thetas, spin, *precomps, L, nside, sampling, reality, spmd, L_lower
+    ftm,
+    thetas,
+    spin,
+    *precomps,
+    L,
+    m_offset,
+    includes_north_pole,
+    includes_south_pole,
+    reality,
+    spmd,
+    L_lower,
 ):
     out_shape = ftm.shape[:-_DATA_NDIM] + samples.flm_shape(L)
     return ShapedArray(out_shape, ftm.dtype)
@@ -245,7 +265,7 @@ def _ftm_to_flm_transpose(cotangent, ftm, thetas, spin, *precomps, **params):
     # The transpose of the ftm_to_flm primitive (applied to the initial ftm argument) is
     # the flm_to_ftm primitive. The supplied (ftm_to_flm) precomps are not passed
     # through, and the recursions do not use precomps anyway.
-    cot_ftm = flm_to_ftm(cotangent, thetas, spin=spin, **params)
+    cot_ftm = _flm_to_ftm_primitive.bind(cotangent, thetas, spin, **params)
     return (cot_ftm, None, None) + (None,) * len(precomps)
 
 
@@ -290,7 +310,8 @@ def flm_to_ftm(
     """
     Inverse latitudinal step (``flm -> ftm``) via custom JAX primitive.
 
-    ``precomps`` is not used, and is kept for backward compatibility: as in
+    ``nside`` is not used, since ``thetas`` gives the rings. ``precomps`` is not used
+    either, and both are kept for backward compatibility: as in
     :func:`otf.inverse_latitudinal_step_jax`, the recursion evaluates its
     starting values and coefficients on the fly.
     """
@@ -300,9 +321,9 @@ def flm_to_ftm(
         _as_spin_operand(spin),
         *_tuplify_precomps(precomps),
         L=L,
-        nside=nside,
-        # A reduced Gaussian grid takes the GL latitudinal step at its own rings
-        sampling="gl" if samples.is_reduced_gaussian(sampling) else sampling,
+        m_offset=samples.m_offset(L, sampling),
+        includes_north_pole=samples.includes_north_pole(sampling),
+        includes_south_pole=samples.includes_south_pole(sampling),
         reality=reality,
         spmd=spmd,
         L_lower=L_lower,
@@ -325,7 +346,8 @@ def ftm_to_flm(
     """
     Forward latitudinal step (``ftm -> flm``) via custom JAX primitive.
 
-    ``precomps`` is not used, and is kept for backward compatibility: as in
+    ``nside`` is not used, since ``thetas`` gives the rings. ``precomps`` is not used
+    either, and both are kept for backward compatibility: as in
     :func:`otf.forward_latitudinal_step_jax`, the recursion evaluates its
     starting values and coefficients on the fly.
     """
@@ -335,9 +357,9 @@ def ftm_to_flm(
         _as_spin_operand(spin),
         *_tuplify_precomps(precomps),
         L=L,
-        nside=nside,
-        # A reduced Gaussian grid takes the GL latitudinal step at its own rings
-        sampling="gl" if samples.is_reduced_gaussian(sampling) else sampling,
+        m_offset=samples.m_offset(L, sampling),
+        includes_north_pole=samples.includes_north_pole(sampling),
+        includes_south_pole=samples.includes_south_pole(sampling),
         reality=reality,
         spmd=spmd,
         L_lower=L_lower,
