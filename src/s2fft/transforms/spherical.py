@@ -15,9 +15,9 @@ from s2fft.utils import (
     quadrature_jax,
     resampling,
     resampling_jax,
+    ring_ffts,
     torch_wrapper,
 )
-from s2fft.utils import reduced_gaussian_ffts as rg
 from s2fft.utils.deprecation import (
     warn_precomps_deprecated,
     warn_spmd_deprecated,
@@ -388,7 +388,7 @@ def _inverse_jax(
         else:
             return hp.healpix_ifft(ftm, L, nside, "jax")
     elif samples.is_reduced_gaussian(sampling):
-        f = rg.reduced_gaussian_ifft_jax(ftm, L, sampling, n_gauss)
+        f = ring_ffts.reduced_gaussian_ifft_jax(ftm, L, sampling, n_gauss)
         return jnp.real(f) if reality else f
     else:
         ftm = jnp.conj(jnp.fft.ifftshift(ftm, axes=1))
@@ -793,7 +793,7 @@ def _forward_jax(
         else:
             ftm = hp.healpix_fft(f, L, nside, "jax", reality)
     elif samples.is_reduced_gaussian(sampling):
-        ftm = rg.reduced_gaussian_fft_jax(f, L, sampling, n_gauss)
+        ftm = ring_ffts.reduced_gaussian_fft_jax(f, L, sampling, n_gauss)
     else:
         if reality:
             t = jnp.fft.rfft(jnp.real(f), axis=1, norm="backward")

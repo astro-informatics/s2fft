@@ -40,15 +40,19 @@ Utility Functions
      - Extends lower frequency Fourier coefficients onto higher frequency coefficients (Torch).
 
 
-.. list-table:: Reduced Gaussian fast Fourier transform functions
+.. list-table:: Ring fast Fourier transform functions
    :widths: 25 25
    :header-rows: 1
 
    * - Function Name
      - Description
-   * - :func:`~s2fft.utils.reduced_gaussian_ffts.reduced_gaussian_fft_jax`
+   * - :func:`~s2fft.utils.ring_ffts.ring_fft_jax`
+     - Computes the Forward Fast Fourier Transform of every ring of a grid with rings of several lengths, shared by HEALPix and the reduced Gaussian grids (JAX).
+   * - :func:`~s2fft.utils.ring_ffts.ring_ifft_jax`
+     - Computes the Inverse Fast Fourier Transform of every ring of a grid with rings of several lengths, shared by HEALPix and the reduced Gaussian grids (JAX).
+   * - :func:`~s2fft.utils.ring_ffts.reduced_gaussian_fft_jax`
      - Computes the Forward Fast Fourier Transform of every ring of a reduced Gaussian grid (JAX).
-   * - :func:`~s2fft.utils.reduced_gaussian_ffts.reduced_gaussian_ifft_jax`
+   * - :func:`~s2fft.utils.ring_ffts.reduced_gaussian_ifft_jax`
      - Computes the Inverse Fast Fourier Transform of every ring of a reduced Gaussian grid (JAX).
 
 .. list-table:: Quadrature functions.
@@ -152,7 +156,7 @@ Utility Functions
    quadrature_jax
    quadrature_torch
    healpix_ffts
-   reduced_gaussian_ffts
+   ring_ffts
    utils
    rotation
    
