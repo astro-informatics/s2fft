@@ -244,8 +244,7 @@ def quad_weights_reduced_gaussian(sampling: str, n_gauss: int) -> jnp.ndarray:
     r"""
     Compute quadrature weights for :math:`\theta` and :math:`\phi` integration on a
     reduced Gaussian grid: on each ring, the Gauss-Legendre weight of the ring times
-    :math:`2\pi / n_{\phi}`, for the :math:`n_{\phi}` samples of the ring. JAX
-    implementation of :func:`s2fft.quadrature.quad_weights_reduced_gaussian`.
+    :math:`2\pi / n_{\phi}`, for the :math:`n_{\phi}` samples of the ring.
 
     Args:
         sampling (str): Sampling scheme, "octahedral" or "reduced_gaussian".

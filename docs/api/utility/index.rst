@@ -67,8 +67,8 @@ Utility Functions
      - Compute quadrature weights for :math:`\theta` and :math:`\phi` integration for various sampling schemes.
    * - :func:`~s2fft.utils.quadrature.quad_weights_hp`
      - Compute HEALPix quadrature weights for :math:`\theta` and :math:`\phi` integration.
-   * - :func:`~s2fft.utils.quadrature.quad_weights_reduced_gaussian`
-     - Compute reduced Gaussian quadrature weights for :math:`\theta` and :math:`\phi` integration.
+   * - :func:`~s2fft.utils.quadrature_jax.quad_weights_reduced_gaussian`
+     - Compute reduced Gaussian quadrature weights for :math:`\theta` and :math:`\phi` integration (JAX).
    * - :func:`~s2fft.utils.quadrature.quad_weights_dh`
      - Compute DH quadrature weights for :math:`\theta` and :math:`\phi` integration.
    * - :func:`~s2fft.utils.quadrature.quad_weights_mw`
