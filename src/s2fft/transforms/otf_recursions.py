@@ -13,6 +13,7 @@ from s2fft.recursions.common import (
 )
 from s2fft.sampling import s2_samples as samples
 from s2fft.utils.deprecation import (
+    warn_nside_deprecated,
     warn_precomps_deprecated,
     warn_spmd_deprecated,
 )
@@ -104,7 +105,7 @@ def inverse_latitudinal_step_jax(
     beta: jnp.ndarray,
     L: int,
     spin: int,
-    nside: int,
+    nside: int = None,
     sampling: str = "mw",
     reality: bool = False,
     precomps: list = None,
@@ -132,7 +133,8 @@ def inverse_latitudinal_step_jax(
 
         spin (int, optional): Harmonic spin. Defaults to 0.
 
-        nside (int, optional): Not used, and kept for backward compatibility.
+        nside (int, optional): Deprecated and ignored, and passing it warns: ``beta``
+            gives the rings. It will be removed in a future release. Defaults to None.
 
         sampling (str, optional): Sampling scheme.  Supported sampling schemes include
             {"mw", "mwss", "dh", "gl", "healpix", "cc", "f2"}.  Defaults to "mw".
@@ -161,6 +163,8 @@ def inverse_latitudinal_step_jax(
         warn_spmd_deprecated()
     if precomps is not None:
         warn_precomps_deprecated()
+    if nside is not None:
+        warn_nside_deprecated()
     return _inverse_latitudinal_step_jax(
         flm,
         beta,
@@ -256,7 +260,7 @@ def forward_latitudinal_step(
     beta: np.ndarray,
     L: int,
     spin: int,
-    nside: int,
+    nside: int = None,
     sampling: str = "mw",
     reality: bool = False,
     precomps: list = None,
@@ -283,8 +287,8 @@ def forward_latitudinal_step(
 
         spin (int, optional): Harmonic spin. Defaults to 0.
 
-        nside (int, optional): HEALPix Nside resolution parameter.  Only required
-            if sampling="healpix".  Defaults to None.
+        nside (int, optional): Deprecated and ignored, and passing it warns: ``beta``
+            gives the rings. It will be removed in a future release. Defaults to None.
 
         sampling (str, optional): Sampling scheme.  Supported sampling schemes include
             {"mw", "mwss", "dh", "gl", "healpix", "cc", "f2"}.  Defaults to "mw".
@@ -307,6 +311,8 @@ def forward_latitudinal_step(
     """
     if precomps is not None:
         warn_precomps_deprecated()
+    if nside is not None:
+        warn_nside_deprecated()
     mm = -spin  # switch to match convention
     ntheta = len(beta)  # Number of theta samples
     flm = np.zeros(samples.flm_shape(L), dtype=np.complex128)
@@ -338,7 +344,7 @@ def forward_latitudinal_step_jax(
     beta_in: jnp.ndarray,
     L: int,
     spin: int,
-    nside: int,
+    nside: int = None,
     sampling: str = "mw",
     reality: bool = False,
     precomps: list = None,
@@ -366,7 +372,8 @@ def forward_latitudinal_step_jax(
 
         spin (int, optional): Harmonic spin. Defaults to 0.
 
-        nside (int, optional): Not used, and kept for backward compatibility.
+        nside (int, optional): Deprecated and ignored, and passing it warns: ``beta``
+            gives the rings. It will be removed in a future release. Defaults to None.
 
         sampling (str, optional): Sampling scheme.  Supported sampling schemes include
             {"mw", "mwss", "dh", "gl", "healpix", "cc", "f2"}.  Defaults to "mw".
@@ -395,6 +402,8 @@ def forward_latitudinal_step_jax(
         warn_spmd_deprecated()
     if precomps is not None:
         warn_precomps_deprecated()
+    if nside is not None:
+        warn_nside_deprecated()
     return _forward_latitudinal_step_jax(
         ftm_in,
         beta_in,

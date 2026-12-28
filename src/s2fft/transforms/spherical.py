@@ -364,7 +364,6 @@ def _inverse_jax(
         thetas,
         L=L,
         spin=spin,
-        nside=nside,
         sampling=sampling,
         reality=reality,
         spmd=False,
@@ -627,7 +626,7 @@ def forward_numpy(
             thetas[1:-1],
             L,
             spin,
-            nside,
+            None,
             sampling,
             reality,
             None,
@@ -635,7 +634,7 @@ def forward_numpy(
         )
     else:
         flm = otf.forward_latitudinal_step(
-            ftm, thetas, L, spin, nside, sampling, reality, None, L0
+            ftm, thetas, L, spin, None, sampling, reality, None, L0
         )
 
     # Include both pole singularities explicitly
@@ -828,7 +827,6 @@ def _forward_jax(
         thetas,
         L=L,
         spin=spin,
-        nside=nside,
         sampling=sampling,
         reality=reality,
         spmd=False,

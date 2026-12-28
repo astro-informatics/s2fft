@@ -12,6 +12,7 @@ import s2fft
 from s2fft.recursions import price_mcewen
 from s2fft.sampling import s2_samples as samples
 from s2fft.sampling import so3_samples
+from s2fft.transforms import _ftm_flm_primitive as ftm_flm_prim
 from s2fft.transforms import otf_recursions as otf
 
 jax.config.update("jax_enable_x64", True)
@@ -33,7 +34,7 @@ def _deprecations(record: list) -> list:
 
 
 def _calls(precomps: list | None) -> dict:
-    """Calls of every public function that accepts precomps, with `precomps`."""
+    """Calls of every function that accepts precomps, with `precomps`."""
     f = np.zeros(samples.f_shape(L, "mw"))
     flm = np.zeros(samples.flm_shape(L), dtype=np.complex128)
     fw = np.zeros(so3_samples.f_shape(L, N, "mw"))
@@ -88,6 +89,26 @@ def _calls(precomps: list | None) -> dict:
         ),
         "forward_latitudinal_step_jax": lambda: otf.forward_latitudinal_step_jax(
             jnp.asarray(ftm), jnp.asarray(beta), L, 0, None, precomps=precomps
+        ),
+        "flm_to_ftm": lambda: ftm_flm_prim.flm_to_ftm(
+            jnp.asarray(flm),
+            jnp.asarray(beta),
+            L=L,
+            spin=0,
+            sampling="mw",
+            reality=False,
+            L_lower=0,
+            precomps=precomps,
+        ),
+        "ftm_to_flm": lambda: ftm_flm_prim.ftm_to_flm(
+            jnp.asarray(ftm),
+            jnp.asarray(beta),
+            L=L,
+            spin=0,
+            sampling="mw",
+            reality=False,
+            L_lower=0,
+            precomps=precomps,
         ),
     }
 

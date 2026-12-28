@@ -39,6 +39,11 @@ from jax.interpreters import mlir
 
 from s2fft.sampling import s2_samples as samples
 from s2fft.transforms import otf_recursions as otf
+from s2fft.utils.deprecation import (
+    warn_nside_deprecated,
+    warn_precomps_deprecated,
+    warn_spmd_deprecated,
+)
 from s2fft.utils.jax_primitive import register_primitive
 
 # Both ``flm`` and ``ftm`` are 2D in the unbatched case; anything past these
@@ -71,14 +76,6 @@ def _apply_with_batching(fn_unbatched, data, spin, precomps):
 
 def _tuplify_precomps(precomps: list | None) -> tuple:
     return tuple(precomps) if precomps is not None else ()
-
-
-def _as_spin_operand(spin) -> jnp.ndarray:
-    """
-    Normalize ``spin`` to a 0-d int JAX array. Accepts Python ints,
-    numpy scalars or existing JAX tracers / arrays.
-    """
-    return jnp.asarray(spin, dtype=jnp.int64)
 
 
 def _lift_to_batch(arr, ax, batch_size):
@@ -300,25 +297,30 @@ def flm_to_ftm(
     *,
     L: int,
     spin,
-    nside: int | None,
+    nside: int | None = None,
     sampling: str,
     reality: bool,
-    spmd: bool,
+    spmd: bool = False,
     L_lower: int,
     precomps: list | None = None,
 ) -> jnp.ndarray:
     """
     Inverse latitudinal step (``flm -> ftm``) via custom JAX primitive.
 
-    ``nside`` is not used, since ``thetas`` gives the rings. ``precomps`` is not used
-    either, and both are kept for backward compatibility: as in
-    :func:`otf.inverse_latitudinal_step_jax`, the recursion evaluates its
-    starting values and coefficients on the fly.
+    As in :func:`otf.inverse_latitudinal_step_jax`, ``nside``, ``precomps`` and
+    ``spmd`` are deprecated and ignored, and passing one of them warns. They will be
+    removed in a future release.
     """
+    if spmd:
+        warn_spmd_deprecated()
+    if precomps is not None:
+        warn_precomps_deprecated()
+    if nside is not None:
+        warn_nside_deprecated()
     return _flm_to_ftm_primitive.bind(
         flm,
         thetas,
-        _as_spin_operand(spin),
+        jnp.asarray(spin, dtype=jnp.int64),
         *_tuplify_precomps(precomps),
         L=L,
         m_offset=samples.m_offset(L, sampling),
@@ -336,25 +338,30 @@ def ftm_to_flm(
     *,
     L: int,
     spin,
-    nside: int | None,
+    nside: int | None = None,
     sampling: str,
     reality: bool,
-    spmd: bool,
+    spmd: bool = False,
     L_lower: int,
     precomps: list | None = None,
 ) -> jnp.ndarray:
     """
     Forward latitudinal step (``ftm -> flm``) via custom JAX primitive.
 
-    ``nside`` is not used, since ``thetas`` gives the rings. ``precomps`` is not used
-    either, and both are kept for backward compatibility: as in
-    :func:`otf.forward_latitudinal_step_jax`, the recursion evaluates its
-    starting values and coefficients on the fly.
+    As in :func:`otf.forward_latitudinal_step_jax`, ``nside``, ``precomps`` and
+    ``spmd`` are deprecated and ignored, and passing one of them warns. They will be
+    removed in a future release.
     """
+    if spmd:
+        warn_spmd_deprecated()
+    if precomps is not None:
+        warn_precomps_deprecated()
+    if nside is not None:
+        warn_nside_deprecated()
     return _ftm_to_flm_primitive.bind(
         ftm,
         thetas,
-        _as_spin_operand(spin),
+        jnp.asarray(spin, dtype=jnp.int64),
         *_tuplify_precomps(precomps),
         L=L,
         m_offset=samples.m_offset(L, sampling),

@@ -56,6 +56,21 @@ def warn_spmd_deprecated(stacklevel: int = 2) -> None:
     )
 
 
+def warn_nside_deprecated() -> None:
+    """
+    Warn that the ``nside`` argument of the latitudinal steps is deprecated.
+
+    The steps do not use ``nside``, since the colatitudes give the rings. It will be
+    removed in version 2.2. The warning points at the code that called the step.
+    """
+    warnings.warn(
+        "The nside argument is deprecated and ignored: the colatitudes give the rings. "
+        "It will be removed in version 2.2.",
+        DeprecationWarning,
+        stacklevel=3,
+    )
+
+
 def warn_string_api_deprecated(function: str) -> None:
     """
     Warn that a transform that takes the name of a sampling scheme is deprecated.
