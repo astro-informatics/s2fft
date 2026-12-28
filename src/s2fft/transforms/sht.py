@@ -112,6 +112,8 @@ def forward(
     flm = apply_harmonic_normalisation(flm, L, L_lower)
     if reality:
         # The recursion computes the coefficients m < 0 at the other spins only.
+        # In future work this jnp must become the array API to allow other methods like
+        # Torch and NumPy.
         flm = jnp.where(spin == 0, apply_conjugate_symmetry_flm(flm, L), flm)
     flm = apply_spin_condition(flm, L, spin)
     return flm * (-1) ** jnp.abs(spin)

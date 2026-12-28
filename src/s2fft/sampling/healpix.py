@@ -36,9 +36,9 @@ class HealpixSampling(AbstractReducedSampling):
         return 4 * self.nside - 1
 
     @property
-    def thetas(self) -> jax.Array:
+    def thetas(self) -> np.ndarray:
         r"""Co-latitudes, from :func:`s2fft.sampling.s2_samples.thetas`."""
-        return jnp.asarray(s2_samples.thetas(sampling="healpix", nside=self.nside))
+        return s2_samples.thetas(sampling="healpix", nside=self.nside)
 
     @property
     def n_phi(self) -> np.ndarray:
@@ -47,10 +47,10 @@ class HealpixSampling(AbstractReducedSampling):
         return np.array([s2_samples.nphi_ring(t, self.nside) for t in rings])
 
     @property
-    def phis(self) -> list[jax.Array]:
+    def phis(self) -> list[np.ndarray]:
         """Longitudes of the samples of each ring."""
         rings = range(self.n_theta)
-        return [jnp.asarray(s2_samples.phis_ring(t, self.nside)) for t in rings]
+        return [s2_samples.phis_ring(t, self.nside) for t in rings]
 
     @property
     def f_shape(self) -> tuple[int]:

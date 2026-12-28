@@ -3,7 +3,6 @@ from functools import partial
 from typing import ClassVar
 
 import jax
-import jax.numpy as jnp
 import numpy as np
 
 from s2fft.sampling.abstract_sampling import AbstractFullSampling
@@ -34,15 +33,15 @@ class MWSampling(AbstractFullSampling):
     uses_periodic_extension: ClassVar[bool] = True
 
     @property
-    def thetas(self) -> jax.Array:
+    def thetas(self) -> np.ndarray:
         r"""Co-latitudes :math:`\theta_t = (2t + 1) \pi / (2 n_\theta - 1)`."""
         t = np.arange(self.n_theta)
-        return jnp.asarray((2 * t + 1) * np.pi / (2 * self.n_theta - 1))
+        return (2 * t + 1) * np.pi / (2 * self.n_theta - 1)
 
     def quadrature_weights(self, L: int) -> jax.Array:
         """MW weights, from :func:`quadrature_jax.quad_weights_mw_theta_only`."""
         weights = quadrature_jax.quad_weights_mw_theta_only(self.n_theta)
-        return weights * 2 * jnp.pi / self.n_phi
+        return weights * 2 * np.pi / self.n_phi
 
     def periodically_extend(
         self, f: jax.Array, spin: int

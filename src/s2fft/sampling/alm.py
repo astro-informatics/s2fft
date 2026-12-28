@@ -30,13 +30,13 @@ class Alm:
     r"""
     Spherical harmonic coefficients with the parameters of their transform.
 
-    Layouts, from :mod:`s2fft.sampling.reindex`, on the last axes of the array (any
-    leading axes are batch axes):
+    Layouts of :class:`AlmLayout`, from :mod:`s2fft.sampling.reindex`, on the last axes
+    of the array (any leading axes are batch axes):
 
-    * ``"2d"``: shape :math:`[\dots, L, 2L-1]`, indexed :math:`[\ell, L-1+m]`, with zeros
+    * ``TWO_D``: shape :math:`[\dots, L, 2L-1]`, indexed :math:`[\ell, L-1+m]`, with zeros
       for :math:`|m| > \ell`.
-    * ``"1d"``: shape :math:`[\dots, L^2]`, index :math:`\ell^2 + \ell + m`.
-    * ``"hp"``: shape :math:`[\dots, L(L+1)/2]`, healpy order, :math:`m \geq 0` only, for
+    * ``ONE_D``: shape :math:`[\dots, L^2]`, index :math:`\ell^2 + \ell + m`.
+    * ``HP``: shape :math:`[\dots, L(L+1)/2]`, healpy order, :math:`m \geq 0` only, for
       real signals.
 
     Args:
@@ -44,8 +44,8 @@ class Alm:
         L: Harmonic band-limit.
         spin: Harmonic spin.
         reality: Whether the signal on the sphere is real.
-        layout: One of ``"2d"``, ``"1d"``, ``"hp"``. Inferred from the
-            last axes of ``array`` when not given, then changed by the conversions.
+        layout: Member of :class:`AlmLayout`. Inferred from the last axes of ``array``
+            when not given, then changed by the conversions.
 
     """
 
@@ -74,7 +74,7 @@ class Alm:
             object.__setattr__(self, "layout", layout)
 
     def to_2d(self) -> "Alm":
-        """Coefficients in the ``"2d"`` layout, unchanged when already in it."""
+        """Coefficients in the ``TWO_D`` layout, unchanged when already in it."""
         if self.layout == AlmLayout.ONE_D:
             array = jnp.vectorize(
                 reindex.flm_1d_to_2d_fast, excluded={1}, signature="(k)->(l,m)"
@@ -88,7 +88,7 @@ class Alm:
         return self
 
     def to_1d(self) -> "Alm":
-        """Coefficients in the ``"1d"`` layout, unchanged when already in it."""
+        """Coefficients in the ``ONE_D`` layout, unchanged when already in it."""
         if self.layout == AlmLayout.ONE_D:
             return self
         array = jnp.vectorize(
@@ -141,7 +141,7 @@ class Alm:
         r"""
         Rotation by the Euler angles :math:`(\alpha, \beta, \gamma)`, via
         :func:`s2fft.utils.rotation.rotate_flms` (the angles are static there), over
-        any leading batch axes. The result is in the ``"2d"`` layout.
+        any leading batch axes. The result is in the ``TWO_D`` layout.
         """
         alm_2d = self.to_2d()
         array = jnp.vectorize(

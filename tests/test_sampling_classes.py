@@ -204,6 +204,7 @@ def test_invalid_dimensions():
 @pytest.mark.parametrize("sampling", sampling_to_test)
 def test_geometry_matches_string_api(L, sampling):
     s, L, nside = build_sampling(sampling, L)
+    assert isinstance(s.thetas, np.ndarray)
     np.testing.assert_array_equal(s.thetas, s2_samples.thetas(L, sampling, nside))
     np.testing.assert_allclose(
         s.quadrature_weights(L),
@@ -216,9 +217,11 @@ def test_geometry_matches_string_api(L, sampling):
     assert s.includes_south_pole == s2_samples.includes_south_pole(sampling)
     assert s.is_equiangular == s2_samples.is_equiangular_in_theta(sampling)
     if sampling == "healpix":
+        assert all(isinstance(phi, np.ndarray) for phi in s.phis)
         assert tuple(phi.size for phi in s.phis) == tuple(s.n_phi)
         assert sum(s.n_phi) == s.f_shape[0]
     else:
+        assert isinstance(s.phis, np.ndarray)
         np.testing.assert_array_equal(s.phis, s2_samples.phis_equiang(L, sampling))
 
 

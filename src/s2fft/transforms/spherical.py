@@ -40,8 +40,8 @@ def inverse(
     r"""
     Wrapper for the inverse spin-spherical harmonic transform.
 
-    This function is deprecated, and calling it warns: it will be removed in a future
-    release. Use :func:`s2fft.transforms.sht.inverse`, which takes a sampling object.
+    This function is deprecated, and calling it warns: it will be removed in version
+    2.2. Use :func:`s2fft.transforms.sht.inverse`, which takes a sampling object.
 
     Args:
         flm (np.ndarray): Spherical harmonic coefficients.
@@ -366,8 +366,8 @@ def forward(
     r"""
     Wrapper for the forward spin-spherical harmonic transform.
 
-    This function is deprecated, and calling it warns: it will be removed in a future
-    release. Use :func:`s2fft.transforms.sht.forward`, which takes a sampling object.
+    This function is deprecated, and calling it warns: it will be removed in version
+    2.2. Use :func:`s2fft.transforms.sht.forward`, which takes a sampling object.
 
     Args:
         f (np.ndarray): Signal on the sphere.

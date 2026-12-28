@@ -3,7 +3,6 @@ from functools import partial
 from typing import ClassVar
 
 import jax
-import jax.numpy as jnp
 import numpy as np
 
 from s2fft.sampling.abstract_sampling import AbstractFullSampling
@@ -33,12 +32,12 @@ class GaussLegendreSampling(AbstractFullSampling):
     uses_periodic_extension: ClassVar[bool] = False
 
     @property
-    def thetas(self) -> jax.Array:
+    def thetas(self) -> np.ndarray:
         r"""Co-latitudes with :math:`\cos \theta_t` the roots of a Legendre polynomial."""
         nodes, _ = np.polynomial.legendre.leggauss(self.n_theta)
-        return jnp.asarray(np.flip(np.arccos(nodes)))
+        return np.flip(np.arccos(nodes))
 
     def quadrature_weights(self, L: int) -> jax.Array:
         """GL weights, from :func:`quadrature_jax.quad_weights_gl_theta_only`."""
         weights = quadrature_jax.quad_weights_gl_theta_only(self.n_theta)
-        return weights * 2 * jnp.pi / self.n_phi
+        return weights * 2 * np.pi / self.n_phi

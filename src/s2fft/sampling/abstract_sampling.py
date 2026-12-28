@@ -48,7 +48,7 @@ class AbstractSampling(ABC):
 
     @property
     @abstractmethod
-    def thetas(self) -> jax.Array:
+    def thetas(self) -> np.ndarray:
         r"""Co-latitude :math:`\theta` of each ring."""
 
     @property
@@ -172,9 +172,9 @@ class AbstractFullSampling(AbstractSampling):
     nside: ClassVar[None] = None
 
     @property
-    def phis(self) -> jax.Array:
+    def phis(self) -> np.ndarray:
         r"""Longitudes :math:`\phi` of the samples of a ring."""
-        return jnp.asarray(2 * np.arange(self.n_phi) * np.pi / self.n_phi)
+        return 2 * np.arange(self.n_phi) * np.pi / self.n_phi
 
     @property
     def nyquist_offset(self) -> int:
@@ -238,5 +238,5 @@ class AbstractReducedSampling(AbstractSampling):
 
     @property
     @abstractmethod
-    def phis(self) -> list[jax.Array]:
+    def phis(self) -> list[np.ndarray]:
         r"""Longitudes :math:`\phi` of the samples of each ring."""
