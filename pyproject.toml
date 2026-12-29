@@ -98,6 +98,7 @@ tests = [
     # converting it to complex, and test_healpix_c_backend_forward_custom_gradients fails for
     # iter > 0: TypeError: real does not accept dtype float64
     "jax<0.12.1",
+    "mpmath",
     "pyssht",
     "so3",
 ]
@@ -108,6 +109,7 @@ tests-cached = [
     # With jax 0.12.1 on macOS arm64, test_ftm_to_flm_vmap_matches_loop[healpix] fails:
     # jax.vmap of ftm_to_flm differs from the loop over the batch
     "jax<0.12.1",
+    "mpmath",
 ]
 torch = [
     "torch",
