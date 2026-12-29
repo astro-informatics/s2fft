@@ -162,6 +162,29 @@ def test_sht_method(flm_generator):
         sht.forward(f, L, s, method="torch")
 
 
+@pytest.mark.skipif(jax.default_backend() != "gpu", reason="GPU not available")
+@pytest.mark.parametrize("L", L_to_test)
+@pytest.mark.parametrize(
+    "spin, reality", [(-2, False), (0, False), (1, False), (0, True)]
+)
+def test_healpix_jax_cuda(flm_generator, L, spin, reality):
+    s, L, _ = build_sampling("healpix", L)
+    flm = flm_generator(L=L, spin=spin, reality=reality)
+    f = sht.inverse(flm, L, s, spin, reality)
+    f_cuda = sht.inverse(flm, L, s, spin, reality, method="jax_cuda")
+    np.testing.assert_allclose(f_cuda, f, atol=1e-13)
+
+    flm_jax = sht.forward(f, L, s, spin, reality)
+    flm_cuda = sht.forward(f, L, s, spin, reality, method="jax_cuda")
+    np.testing.assert_allclose(flm_cuda, flm_jax, atol=1e-13)
+
+    # Both methods give the same values, so check that the programs call the CUDA FFT.
+    inverse = sht.inverse.lower(flm, L, s, spin, reality, method="jax_cuda")
+    forward = sht.forward.lower(f, L, s, spin, reality, method="jax_cuda")
+    assert "healpix_fft_cuda_c128" in inverse.as_text()
+    assert "healpix_fft_cuda_c128" in forward.as_text()
+
+
 @pytest.mark.parametrize("name", ["forward", "inverse"])
 def test_string_api_deprecated(name: str):
     # The old transform warns once and points at its caller, the new one never warns

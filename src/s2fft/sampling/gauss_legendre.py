@@ -31,6 +31,7 @@ class GaussLegendreSampling(AbstractFullSampling):
     @property
     def thetas(self) -> np.ndarray:
         r"""Co-latitudes with :math:`\cos \theta_t` the roots of a Legendre polynomial."""
+        # TODO: replace with the Newton iterations of PR 433
         nodes, _ = np.polynomial.legendre.leggauss(self.n_theta)
         return np.flip(np.arccos(nodes))
 
