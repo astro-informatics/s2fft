@@ -1,5 +1,7 @@
 import numpy as np
 
+# To be folded into class during refactoring for s2fft v1.6, see
+# https://github.com/astro-informatics/s2fft/blob/develop/design/DESIGN.md
 from s2fft.sampling import _gauss_legendre
 
 
@@ -335,7 +337,8 @@ def thetas(L: int = None, sampling: str = "mw", nside: int = None) -> np.ndarray
 
     """
     if sampling.lower() == "gl":
-        return _gauss_legendre.nodes_and_weights(L)[0]
+        angles, _ = _gauss_legendre.nodes_and_weights(L)
+        return angles
 
     t = np.arange(0, ntheta(L=L, sampling=sampling, nside=nside)).astype(np.float64)
 

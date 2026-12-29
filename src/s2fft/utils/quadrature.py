@@ -157,7 +157,8 @@ def quad_weights_gl_theta_only(L: int) -> np.ndarray:
         np.ndarray: Weights computed for each :math:`\theta`.
 
     """
-    return _gauss_legendre.nodes_and_weights(L)[1]
+    _, weights = _gauss_legendre.nodes_and_weights(L)
+    return weights
 
 
 def quad_weights_gl(L: int) -> np.ndarray:

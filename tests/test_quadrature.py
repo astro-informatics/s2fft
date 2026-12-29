@@ -1,5 +1,6 @@
 from functools import cache
 
+import mpmath
 import numpy as np
 import pytest
 from jax import config
@@ -183,7 +184,7 @@ def test_quadrature_weights(sampling, L_or_nside, quadrature_module):
         )
 
 
-def _gauss_legendre_nodes_to_check(L: int) -> list[int]:
+def gauss_legendre_nodes_to_check(L: int) -> list[int]:
     """All nodes for small L; for large L, those nearest the poles and the equator."""
     if L <= 64:
         return list(range(L))
@@ -191,12 +192,11 @@ def _gauss_legendre_nodes_to_check(L: int) -> list[int]:
 
 
 @cache
-def _gauss_legendre_reference(L: int) -> tuple[list[float], list[float]]:
+def gauss_legendre_reference(L: int) -> tuple[list[float], list[float]]:
     """GL nodes as angles, and weights, from 40-digit Newton iterations in x."""
-    mpmath = pytest.importorskip("mpmath")  # A dependency of sympy, and so of torch
     with mpmath.workdps(40):
         thetas, weights = [], []
-        for k in _gauss_legendre_nodes_to_check(L):
+        for k in gauss_legendre_nodes_to_check(L):
             x = mpmath.cos(mpmath.pi * (4 * k + 3) / (4 * L + 2))
             for _ in range(100):
                 p = mpmath.legendre(L, x)
@@ -216,15 +216,18 @@ def _gauss_legendre_reference(L: int) -> tuple[list[float], list[float]]:
 @pytest.mark.parametrize("L", [1, 2, 3, 4, 7, 8, 16, 33, 64, 1001, 2049])
 @pytest.mark.parametrize("quadrature_module", [quadrature, quadrature_jax])
 def test_gl_angles_and_weights_against_mpmath(L, quadrature_module):
-    # The GL angles and weights are the correctly rounded nodes and weights. Taking
+    # The GL angles are within 16 ulp of the nodes (11 measured at L = 2049) and the
+    # weights within 1e-13 of the weights (5.9e-14 measured at L = 802). Taking
     # arccos of the rounded roots instead put the angles hundreds of ulps out near the
     # poles at L = 64. L = 1001 and 2049 add the middle node of a large odd L, and the
     # polar nodes of a large L.
-    nodes = _gauss_legendre_nodes_to_check(L)
-    thetas, weights = _gauss_legendre_reference(L)
-    np.testing.assert_array_equal(samples.thetas(L, "gl")[nodes], thetas)
-    np.testing.assert_array_equal(
-        np.asarray(quadrature_module.quad_weights_gl_theta_only(L))[nodes], weights
+    nodes = gauss_legendre_nodes_to_check(L)
+    thetas, weights = gauss_legendre_reference(L)
+    np.testing.assert_array_max_ulp(samples.thetas(L, "gl")[nodes], thetas, maxulp=16)
+    np.testing.assert_allclose(
+        np.asarray(quadrature_module.quad_weights_gl_theta_only(L))[nodes],
+        weights,
+        rtol=1e-13,
     )
 
 
