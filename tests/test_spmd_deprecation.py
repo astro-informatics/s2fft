@@ -10,6 +10,7 @@ import pytest
 
 import s2fft
 from s2fft.sampling import s2_samples as samples
+from s2fft.transforms import _ftm_flm_primitive as ftm_flm_prim
 from s2fft.transforms import otf_recursions as otf
 from s2fft.transforms import spherical
 
@@ -28,7 +29,7 @@ def _spmd_deprecations(record: list) -> list:
 
 
 def _calls() -> dict:
-    """Calls of each public JAX function with the spmd argument, given spmd."""
+    """Calls of each JAX function with the spmd argument, given spmd."""
     rng = np.random.default_rng(0)
     f = jnp.asarray(rng.standard_normal(samples.f_shape(L, "mw")))
     flm = jnp.asarray(s2fft.forward(np.asarray(f), L, method="numpy"))
@@ -46,6 +47,12 @@ def _calls() -> dict:
         ),
         "inverse_latitudinal_step_jax": lambda spmd: otf.inverse_latitudinal_step_jax(
             flm, beta, L, 0, None, spmd=spmd
+        ),
+        "flm_to_ftm": lambda spmd: ftm_flm_prim.flm_to_ftm(
+            flm, beta, L=L, spin=0, sampling="mw", reality=False, spmd=spmd, L_lower=0
+        ),
+        "ftm_to_flm": lambda spmd: ftm_flm_prim.ftm_to_flm(
+            ftm, beta, L=L, spin=0, sampling="mw", reality=False, spmd=spmd, L_lower=0
         ),
     }
 

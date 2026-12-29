@@ -4,7 +4,7 @@ from s2fft.sampling import s2_samples as samples
 
 
 def f_shape(
-    L: int, N: int, sampling: str = "mw", nside: int = None
+    L: int, N: int, sampling: str = "mw", nside: int = None, n_gauss: int = None
 ) -> tuple[int, int, int]:
     r"""
     Computes the pixel-space sampling shape for signal on the rotation group
@@ -24,10 +24,15 @@ def f_shape(
         N (int): Directional band-limit.
 
         sampling (str, optional): Sampling scheme.  Supported sampling schemes include
-            {"mw", "mwss", "dh", "gl"}.  Defaults to "mw".
+            {"mw", "mwss", "dh", "gl", "healpix", "octahedral", "reduced_gaussian"}.
+            Defaults to "mw".
 
         nside (int, optional): HEALPix Nside resolution parameter.  Only required
             if sampling="healpix".  Defaults to None.
+
+        n_gauss (int, optional): Gaussian grid number, the number of :math:`\beta`
+            rings between a pole and the equator.  Only required if
+            sampling="octahedral" or "reduced_gaussian".  Defaults to None.
 
     Raises:
         ValueError: Unknown sampling scheme.
@@ -42,6 +47,9 @@ def f_shape(
 
     elif sampling.lower() == "healpix":
         return _ngamma(N), 12 * nside**2
+
+    elif samples.is_reduced_gaussian(sampling):
+        return _ngamma(N), *samples.f_shape(L, sampling, nside, n_gauss)
 
     else:
         raise ValueError(f"Sampling scheme sampling={sampling} not supported")

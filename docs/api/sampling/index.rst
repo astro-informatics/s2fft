@@ -50,6 +50,14 @@ Sampling Functions
      - Compute :math:`\phi` samples for equiangular sampling scheme.
    * - :func:`~s2fft.sampling.s2_samples.ring_phase_shift_hp`
      - Generates a phase shift vector for HEALPix for a given :math:`\theta` ring.
+   * - :func:`~s2fft.sampling.s2_samples.is_reduced_gaussian`
+     - Whether the sampling scheme is a reduced Gaussian grid.
+   * - :func:`~s2fft.sampling.s2_samples.nphi_reduced_gaussian`
+     - Number of :math:`\phi` samples on each :math:`\theta` ring of a reduced Gaussian grid.
+   * - :func:`~s2fft.sampling.s2_samples.m_max_reduced_gaussian`
+     - Highest order :math:`|m|` kept on each :math:`\theta` ring of a reduced Gaussian grid.
+   * - :func:`~s2fft.sampling.s2_samples.phis_ring_reduced_gaussian`
+     - Compute :math:`\phi` samples for given :math:`\theta` ring of a reduced Gaussian grid.
 
 .. list-table:: Pixel indexing functions
    :widths: 25 25

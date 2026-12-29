@@ -13,6 +13,7 @@ from s2fft.recursions.common import (
 )
 from s2fft.sampling import s2_samples as samples
 from s2fft.utils.deprecation import (
+    warn_nside_deprecated,
     warn_precomps_deprecated,
     warn_spmd_deprecated,
 )
@@ -104,7 +105,7 @@ def inverse_latitudinal_step_jax(
     beta: jnp.ndarray,
     L: int,
     spin: int,
-    nside: int,
+    nside: int = None,
     sampling: str = "mw",
     reality: bool = False,
     precomps: list = None,
@@ -132,8 +133,8 @@ def inverse_latitudinal_step_jax(
 
         spin (int, optional): Harmonic spin. Defaults to 0.
 
-        nside (int, optional): HEALPix Nside resolution parameter.  Only required
-            if sampling="healpix".  Defaults to None.
+        nside (int, optional): Deprecated and ignored, and passing it warns: ``beta``
+            gives the rings. It will be removed in a future release. Defaults to None.
 
         sampling (str, optional): Sampling scheme.  Supported sampling schemes include
             {"mw", "mwss", "dh", "gl", "healpix", "cc", "f2"}.  Defaults to "mw".
@@ -162,13 +163,16 @@ def inverse_latitudinal_step_jax(
         warn_spmd_deprecated()
     if precomps is not None:
         warn_precomps_deprecated()
+    if nside is not None:
+        warn_nside_deprecated()
     return _inverse_latitudinal_step_jax(
         flm,
         beta,
         L,
         spin,
-        nside,
-        sampling,
+        samples.m_offset(L, sampling),
+        samples.includes_north_pole(sampling),
+        samples.includes_south_pole(sampling),
         reality,
         False,
         L_lower,
@@ -176,18 +180,25 @@ def inverse_latitudinal_step_jax(
     )
 
 
-@partial(jit, static_argnums=(2, 4, 5, 6, 7, 8, 9))
+@partial(jit, static_argnums=(2, 4, 5, 6, 7, 8, 9, 10))
 def _inverse_latitudinal_step_jax(
-    flm, beta, L, spin, nside, sampling, reality, spmd, L_lower, extension
+    flm,
+    beta,
+    L,
+    spin,
+    m_offset,
+    includes_north_pole,
+    includes_south_pole,
+    reality,
+    spmd,
+    L_lower,
+    extension,
 ):
     """Implementation of :func:`inverse_latitudinal_step_jax`."""
     mm = -spin  # switch to match convention
     ntheta = len(beta)  # Number of theta samples
-    ftm = jnp.zeros(
-        (ntheta, samples.ftm_shape(L, sampling, nside)[1]), dtype=jnp.complex128
-    )
+    ftm = jnp.zeros((ntheta, 2 * L - 1 + m_offset), dtype=jnp.complex128)
     el = jnp.arange(L_lower, L)
-    m_offset = samples.m_offset(L, sampling)
 
     start = scaled_start_values(beta, el, mm, jnp)
     polar = polar_terms(beta, mm, jnp)
@@ -226,7 +237,7 @@ def _inverse_latitudinal_step_jax(
         ftm = eval_recursion(ftm, start, polar)
 
     # Remove south pole singularity
-    if samples.includes_south_pole(sampling):
+    if includes_south_pole:
         ftm = ftm.at[-1].set(0)
         ftm = ftm.at[-1, L - 1 + spin + m_offset].set(
             jnp.sum(
@@ -235,7 +246,7 @@ def _inverse_latitudinal_step_jax(
         )
 
     # Remove north pole singularity
-    if samples.includes_north_pole(sampling):
+    if includes_north_pole:
         ftm = ftm.at[0].set(0)
         ftm = ftm.at[0, L - 1 - spin + m_offset].set(
             jnp.sum(flm[L_lower:, L - 1 - spin])
@@ -249,7 +260,7 @@ def forward_latitudinal_step(
     beta: np.ndarray,
     L: int,
     spin: int,
-    nside: int,
+    nside: int = None,
     sampling: str = "mw",
     reality: bool = False,
     precomps: list = None,
@@ -276,8 +287,8 @@ def forward_latitudinal_step(
 
         spin (int, optional): Harmonic spin. Defaults to 0.
 
-        nside (int, optional): HEALPix Nside resolution parameter.  Only required
-            if sampling="healpix".  Defaults to None.
+        nside (int, optional): Deprecated and ignored, and passing it warns: ``beta``
+            gives the rings. It will be removed in a future release. Defaults to None.
 
         sampling (str, optional): Sampling scheme.  Supported sampling schemes include
             {"mw", "mwss", "dh", "gl", "healpix", "cc", "f2"}.  Defaults to "mw".
@@ -300,6 +311,8 @@ def forward_latitudinal_step(
     """
     if precomps is not None:
         warn_precomps_deprecated()
+    if nside is not None:
+        warn_nside_deprecated()
     mm = -spin  # switch to match convention
     ntheta = len(beta)  # Number of theta samples
     flm = np.zeros(samples.flm_shape(L), dtype=np.complex128)
@@ -331,7 +344,7 @@ def forward_latitudinal_step_jax(
     beta_in: jnp.ndarray,
     L: int,
     spin: int,
-    nside: int,
+    nside: int = None,
     sampling: str = "mw",
     reality: bool = False,
     precomps: list = None,
@@ -359,8 +372,8 @@ def forward_latitudinal_step_jax(
 
         spin (int, optional): Harmonic spin. Defaults to 0.
 
-        nside (int, optional): HEALPix Nside resolution parameter.  Only required
-            if sampling="healpix".  Defaults to None.
+        nside (int, optional): Deprecated and ignored, and passing it warns: ``beta``
+            gives the rings. It will be removed in a future release. Defaults to None.
 
         sampling (str, optional): Sampling scheme.  Supported sampling schemes include
             {"mw", "mwss", "dh", "gl", "healpix", "cc", "f2"}.  Defaults to "mw".
@@ -389,13 +402,16 @@ def forward_latitudinal_step_jax(
         warn_spmd_deprecated()
     if precomps is not None:
         warn_precomps_deprecated()
+    if nside is not None:
+        warn_nside_deprecated()
     return _forward_latitudinal_step_jax(
         ftm_in,
         beta_in,
         L,
         spin,
-        nside,
-        sampling,
+        samples.m_offset(L, sampling),
+        samples.includes_north_pole(sampling),
+        samples.includes_south_pole(sampling),
         reality,
         False,
         L_lower,
@@ -403,18 +419,26 @@ def forward_latitudinal_step_jax(
     )
 
 
-@partial(jit, static_argnums=(2, 4, 5, 6, 7, 8, 9))
+@partial(jit, static_argnums=(2, 4, 5, 6, 7, 8, 9, 10))
 def _forward_latitudinal_step_jax(
-    ftm_in, beta_in, L, spin, nside, sampling, reality, spmd, L_lower, extension
+    ftm_in,
+    beta_in,
+    L,
+    spin,
+    m_offset,
+    includes_north_pole,
+    includes_south_pole,
+    reality,
+    spmd,
+    L_lower,
+    extension,
 ):
     """Implementation of :func:`forward_latitudinal_step_jax`."""
     # Avoid pole-singularities where relevant
-    if samples.includes_both_poles(sampling):
+    if includes_north_pole and includes_south_pole:
         ftm = ftm_in[1:-1]
         beta = beta_in[1:-1]
-    elif samples.includes_south_pole(sampling) and not samples.includes_north_pole(
-        sampling
-    ):
+    elif includes_south_pole:
         ftm = ftm_in[:-1]
         beta = beta_in[:-1]
     else:
@@ -425,7 +449,6 @@ def _forward_latitudinal_step_jax(
     ntheta = len(beta)  # Number of theta samples
     flm = jnp.zeros(samples.flm_shape(L), dtype=jnp.complex128)
     el = jnp.arange(L_lower, L)
-    m_offset = samples.m_offset(L, sampling)
 
     start = scaled_start_values(beta, el, mm, jnp)
     polar = polar_terms(beta, mm, jnp)
@@ -463,12 +486,12 @@ def _forward_latitudinal_step_jax(
         flm = flm.at[L_lower:].set(eval_recursion(flm[L_lower:], start, el))
 
     # Include both pole singularities explicitly
-    if samples.includes_south_pole(sampling):
+    if includes_south_pole:
         flm = flm.at[L_lower:, L - 1 + spin].add(
             (-1) ** abs(jnp.arange(L_lower, L) - spin)
             * ftm_in[-1, L - 1 + spin + m_offset]
         )
-    if samples.includes_north_pole(sampling):
+    if includes_north_pole:
         flm = flm.at[L_lower:, L - 1 - spin].add(ftm_in[0, L - 1 - spin + m_offset])
 
     return flm

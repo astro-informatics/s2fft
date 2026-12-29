@@ -30,6 +30,7 @@ except ImportError:
 from s2fft.sampling import s2_samples as samples
 from s2fft.utils._dtype_association import compatible_complex_dtype
 from s2fft.utils.jax_primitive import register_primitive
+from s2fft.utils.ring_ffts import ring_fft_jax, ring_ifft_jax
 from s2fft.utils.torch_wrapper import wrap_as_torch_function
 
 
@@ -283,31 +284,8 @@ def healpix_fft_jax(f: jnp.ndarray, L: int, nside: int, reality: bool) -> jnp.nd
             )
         return vmap(spectral_periodic_extension_jax, (0, None))(fm_chunks, L)
 
-    # Process f chunks corresponding to pairs of polar theta rings with the same number
-    # of phi samples together to reduce size of unrolled traced computational graph
-    ftm_rows_polar = []
-    start_index, end_index = 0, 12 * nside**2
-    for t in range(0, nside - 1):
-        nphi = 4 * (t + 1)
-        f_chunks = jnp.stack(
-            (f[start_index : start_index + nphi], f[end_index - nphi : end_index])
-        )
-        ftm_rows_polar.append(f_chunks_to_ftm_rows(f_chunks, nphi))
-        start_index, end_index = start_index + nphi, end_index - nphi
-    ftm_rows_polar = jnp.stack(ftm_rows_polar)
-    # Process all f chunks for the equal sized equatorial theta rings together
-    nphi = 4 * nside
-    f_chunks_equatorial = f[start_index:end_index].reshape((-1, nphi))
-    ftm_rows_equatorial = f_chunks_to_ftm_rows(f_chunks_equatorial, nphi)
-    # Concatenate Fourier coefficients for all latitudes, reversing second polar set to
-    # account for processing order
-    return jnp.concatenate(
-        (
-            ftm_rows_polar[:, 0],
-            ftm_rows_equatorial,
-            ftm_rows_polar[::-1, 1],
-        )
-    )
+    nphi_rings = np.array([samples.nphi_ring(t, nside) for t in range(4 * nside - 1)])
+    return ring_fft_jax(f, nphi_rings, f_chunks_to_ftm_rows)
 
 
 healpix_fft_torch = wrap_as_torch_function(healpix_fft_jax)
@@ -425,21 +403,8 @@ def healpix_ifft_jax(
         else:
             return jnp.fft.ifft(jnp.fft.ifftshift(fm_chunks, axes=-1), norm="forward")
 
-    # Process ftm rows corresponding to pairs of polar theta rings with the same number
-    # of phi samples together to reduce size of unrolled traced computational graph
-    f_chunks_polar = [
-        ftm_rows_to_f_chunks(jnp.stack((ftm[t], ftm[-(t + 1)])), 4 * (t + 1))
-        for t in range(nside - 1)
-    ]
-    # Process all ftm rows for the equal sized equatorial theta rings together
-    f_chunks_equatorial = ftm_rows_to_f_chunks(ftm[nside - 1 : 3 * nside], 4 * nside)
-    # Concatenate f chunks for all theta rings together, reversing second polar set
-    # to account for processing order
-    return jnp.concatenate(
-        [f_chunks_polar[t][0] for t in range(nside - 1)]
-        + [f_chunks_equatorial.flatten()]
-        + [f_chunks_polar[t][1] for t in reversed(range(nside - 1))]
-    )
+    nphi_rings = np.array([samples.nphi_ring(t, nside) for t in range(4 * nside - 1)])
+    return ring_ifft_jax(ftm, nphi_rings, ftm_rows_to_f_chunks)
 
 
 healpix_ifft_torch = wrap_as_torch_function(healpix_ifft_jax)
